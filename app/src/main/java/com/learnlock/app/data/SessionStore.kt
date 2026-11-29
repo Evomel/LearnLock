@@ -24,6 +24,7 @@ interface LearnLockSession {
     suspend fun setConsecutiveWrong(value: Int)
     suspend fun setAccuracy(value: Double)
     suspend fun setLastTaskCategory(value: String)
+    suspend fun setAntiRepeatKeys(value: String)
     suspend fun clearUnlock()
 }
 
@@ -40,6 +41,7 @@ class SessionStore(private val context: Context) : LearnLockSession {
     private val consecutiveWrong = intPreferencesKey("consecutive_wrong")
     private val accuracy = doublePreferencesKey("accuracy")
     private val lastTaskCategory = stringPreferencesKey("last_task_category")
+    private val antiRepeatKeys = stringPreferencesKey("anti_repeat_keys")
 
     /** Поток состояния сессии для UI и проверок блокировки. */
     override val state: Flow<SessionState> = context.sessionDataStore.data.map { prefs ->
@@ -49,7 +51,8 @@ class SessionStore(private val context: Context) : LearnLockSession {
             tasksSolved = prefs[tasksSolved] ?: 0,
             consecutiveWrong = prefs[consecutiveWrong] ?: 0,
             lastAccuracyWindow = prefs[accuracy] ?: 0.7,
-            lastTaskCategory = prefs[lastTaskCategory].orEmpty()
+            lastTaskCategory = prefs[lastTaskCategory].orEmpty(),
+            antiRepeatKeys = prefs[antiRepeatKeys].orEmpty()
         )
     }
 
@@ -79,6 +82,11 @@ class SessionStore(private val context: Context) : LearnLockSession {
     /** Запоминает категорию последней выданной задачи для чередования. */
     override suspend fun setLastTaskCategory(value: String) {
         context.sessionDataStore.edit { it[lastTaskCategory] = value }
+    }
+
+    /** Сохраняет отпечатки антиповтора движка (строки через `\n`). */
+    override suspend fun setAntiRepeatKeys(value: String) {
+        context.sessionDataStore.edit { it[antiRepeatKeys] = value }
     }
 
     /** Обнуляет только устаревший `unlocked_until`, не срок следующего запуска. */

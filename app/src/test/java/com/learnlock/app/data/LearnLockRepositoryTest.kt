@@ -244,6 +244,7 @@ private class FakeSession : LearnLockSession {
     override suspend fun setConsecutiveWrong(value: Int) = update { it.copy(consecutiveWrong = value) }
     override suspend fun setAccuracy(value: Double) = update { it.copy(lastAccuracyWindow = value) }
     override suspend fun setLastTaskCategory(value: String) = update { it.copy(lastTaskCategory = value) }
+    override suspend fun setAntiRepeatKeys(value: String) = update { it.copy(antiRepeatKeys = value) }
     override suspend fun clearUnlock() = update { it.copy(unlockedUntilMillis = 0L) }
 
     private fun update(block: (SessionState) -> SessionState) {
@@ -289,6 +290,8 @@ private class FakeStats : StatsDao {
     override fun observeSince(fromMillis: Long): Flow<List<TaskAttemptEntity>> =
         MutableStateFlow(attempts.filter { it.timestampMillis >= fromMillis })
     override suspend fun accuracySince(fromMillis: Long): Double? = null
+    override fun observeTotals(): Flow<AttemptTotals> =
+        MutableStateFlow(AttemptTotals())
     override suspend fun recentLearningAttempts(limit: Int): List<TaskAttemptEntity> =
         attempts.filter { !it.usedParentUnlock }.take(limit)
 }

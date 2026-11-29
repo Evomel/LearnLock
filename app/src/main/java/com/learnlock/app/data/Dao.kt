@@ -73,7 +73,7 @@ interface StatsDao {
     @Query(
         """
         SELECT AVG(CASE WHEN correct = 1 THEN 1.0 ELSE 0.0 END) FROM task_attempt
-        WHERE timestampMillis >= :fromMillis AND usedParentUnlock = 0
+        WHERE timestampMillis >= :fromMillis AND usedParentUnlock = 0 AND practice = 0
         """
     )
     suspend fun accuracySince(fromMillis: Long): Double?
@@ -85,7 +85,7 @@ interface StatsDao {
     @Query(
         """
         SELECT * FROM task_attempt
-        WHERE usedParentUnlock = 0
+        WHERE usedParentUnlock = 0 AND practice = 0
         ORDER BY timestampMillis DESC
         LIMIT :limit
         """

@@ -70,7 +70,10 @@ data class TaskAttemptEntity(
     val usedHint: Boolean,
     val usedParentUnlock: Boolean,
     val difficultyLevel: Int,
-    val skillTag: String = ""
+    val skillTag: String = "",
+    /** Свободная практика с ярлыка: видна в статистике, но не входит в адаптацию. */
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val practice: Boolean = false
 )
 
 /** Общие итоги учебных ответов без учёта разблокировок родительским PIN. */
@@ -93,7 +96,9 @@ data class SessionState(
     val consecutiveWrong: Int = 0,
     val lastAccuracyWindow: Double = 0.7,
     /** Последняя выданная категория задач для чередования; пусто — ещё не было. */
-    val lastTaskCategory: String = ""
+    val lastTaskCategory: String = "",
+    /** Отпечатки антиповтора TaskEngine (старые→новые), через `\n`. */
+    val antiRepeatKeys: String = ""
 )
 
 /** Не даёт сохранить профиль, в котором выключены все категории задач. */

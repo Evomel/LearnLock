@@ -168,6 +168,11 @@ class LearnLockRepository(
         val lastCategory = session.lastTaskCategory
             .takeIf { it.isNotBlank() }
             ?.let { runCatching { TaskCategory.valueOf(it) }.getOrNull() }
+        if (session.antiRepeatKeys.isNotBlank()) {
+            taskEngine.importAntiRepeat(
+                session.antiRepeatKeys.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+            )
+        }
         val task = taskEngine.nextTask(
             TaskRequest(
                 ageYears = profile.ageYears,
@@ -181,6 +186,7 @@ class LearnLockRepository(
             )
         )
         sessionStore.setLastTaskCategory(task.category.name)
+        sessionStore.setAntiRepeatKeys(taskEngine.exportAntiRepeat().joinToString("\n"))
         return task
     }
 
@@ -199,7 +205,8 @@ class LearnLockRepository(
             AttemptRecord(
                 skillTag = skill,
                 category = category,
-                correct = entity.correct
+                correct = entity.correct,
+                usedHint = entity.usedHint
             )
         }
         return LearnerStats.fromAttempts(records)
@@ -213,17 +220,18 @@ class LearnLockRepository(
         val solved = sessionStore.state.first().tasksSolved + 1
         sessionStore.setTasksSolved(solved)
         sessionStore.setConsecutiveWrong(0)
-        insertAttempt(task, correct = true, usedHint = usedHint, usedParentUnlock = false)
+        insertAttempt(task, correct = true, usedHint = usedHint, usedParentUnlock = false, practice = false)
         refreshAccuracy()
         return solved
     }
 
     /**
      * Ответ в свободном запуске с ярлыка.
-     * Пишет статистику и не меняет [SessionState.tasksSolved] и срок блокировки.
+     * Пишет статистику с пометкой practice (адаптер её не учитывает)
+     * и не меняет [SessionState.tasksSolved] и срок блокировки.
      */
     suspend fun recordPracticeAttempt(task: Task, correct: Boolean, usedHint: Boolean) {
-        insertAttempt(task, correct = correct, usedHint = usedHint, usedParentUnlock = false)
+        insertAttempt(task, correct = correct, usedHint = usedHint, usedParentUnlock = false, practice = true)
         refreshAccuracy()
     }
 
@@ -231,7 +239,7 @@ class LearnLockRepository(
     suspend fun onWrongAnswer(task: Task, usedHint: Boolean) {
         val session = sessionStore.state.first()
         sessionStore.setConsecutiveWrong(session.consecutiveWrong + 1)
-        insertAttempt(task, correct = false, usedHint = usedHint, usedParentUnlock = false)
+        insertAttempt(task, correct = false, usedHint = usedHint, usedParentUnlock = false, practice = false)
         refreshAccuracy()
     }
 
@@ -251,7 +259,8 @@ class LearnLockRepository(
                 usedHint = false,
                 usedParentUnlock = true,
                 difficultyLevel = 0,
-                skillTag = ""
+                skillTag = "",
+                practice = false
             )
         )
         scheduleNextLaunch(profile, resetProgress = true)
@@ -267,7 +276,8 @@ class LearnLockRepository(
         task: Task,
         correct: Boolean,
         usedHint: Boolean,
-        usedParentUnlock: Boolean
+        usedParentUnlock: Boolean,
+        practice: Boolean
     ) {
         statsDao.insert(
             TaskAttemptEntity(
@@ -277,7 +287,8 @@ class LearnLockRepository(
                 usedHint = usedHint,
                 usedParentUnlock = usedParentUnlock,
                 difficultyLevel = task.difficultyLevel,
-                skillTag = task.skillTag.name
+                skillTag = task.skillTag.name,
+                practice = practice
             )
         )
     }
