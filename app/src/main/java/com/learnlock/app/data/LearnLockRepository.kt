@@ -106,7 +106,24 @@ class LearnLockRepository(
      * После правки профиля двигает срок только если он ещё не задан
      * или родитель изменил интервал. Уже идущую серию не обнуляет.
      */
-    suspend fun scheduleNextLaunchAfterProfileEdit(before: ChildProfileEntity, after: ChildProfileEntity) {
+    suspend fun scheduleNextLaunchAfterProfileEdit(
+        before: ChildProfileEntity,
+        after: ChildProfileEntity,
+        plannedLaunchAtMillis: Long? = null
+    ) {
+        if (plannedLaunchAtMillis != null) {
+            if (plannedLaunchAtMillis > System.currentTimeMillis()) {
+                sessionStore.setNextLaunchAt(plannedLaunchAtMillis)
+            } else {
+                // Если настройки оставались открыты дольше интервала, не сохраняем прошедший срок.
+                scheduleNextLaunch(after, resetProgress = false)
+            }
+            return
+        }
+        if (!before.lockEnabled && after.lockEnabled) {
+            scheduleNextLaunch(after, resetProgress = false)
+            return
+        }
         val session = sessionStore.state.first()
         val intervalChanged = before.launchIntervalMinutes != after.launchIntervalMinutes
         if (session.nextLaunchAtMillis != 0L && !intervalChanged) return

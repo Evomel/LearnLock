@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +61,7 @@ import com.learnlock.app.ui.screens.allRequiredPermissionsGranted
 import com.learnlock.app.ui.theme.LlColors
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import java.util.concurrent.TimeUnit
 
 /**
  * Редактирование профиля ребёнка: имя, фон, предметы и выключатель блокировки.
@@ -66,15 +71,18 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     profile: ChildProfileEntity,
-    nextLaunchAtMillis: Long = 0L,
-    onSave: (ChildProfileEntity) -> Unit,
+    onSave: (ChildProfileEntity, Long?) -> Unit,
     onChangePin: () -> Unit = {},
     onResetPin: () -> Unit = {},
-    onOpenPermissions: (ChildProfileEntity) -> Unit = {},
+    onOpenPermissions: (ChildProfileEntity, Long?) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     var draft by remember(profile) {
         mutableStateOf(profile.copy(displayName = profile.displayName.takeUnless { it == "Ребёнок" } ?: ""))
+    }
+    // Предварительный срок создаётся при открытии настроек и обновляется действиями пользователя.
+    var plannedLaunchAtMillis by remember {
+        mutableLongStateOf(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(profile.launchIntervalMinutes.coerceAtLeast(5).toLong()))
     }
     val nameValid = draft.displayName.trim().length >= 2
     var nameFocused by remember { mutableStateOf(false) }
@@ -111,6 +119,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -266,7 +275,11 @@ fun SettingsScreen(
                     )
                     Switch(
                         checked = draft.lockEnabled,
-                        onCheckedChange = { draft = draft.copy(lockEnabled = it) },
+                        onCheckedChange = {
+                            draft = draft.copy(lockEnabled = it)
+                            if (it) plannedLaunchAtMillis = System.currentTimeMillis() +
+                                TimeUnit.MINUTES.toMillis(draft.launchIntervalMinutes.toLong())
+                        },
                         colors = settingsSwitchColors()
                     )
                 }
@@ -278,7 +291,11 @@ fun SettingsScreen(
                         value = draft.launchIntervalMinutes.toFloat(),
                         onValueChange = {
                             val snapped = (it / 5f).roundToInt() * 5
-                            draft = draft.copy(launchIntervalMinutes = snapped.coerceIn(5, 60))
+                            val minutes = snapped.coerceIn(5, 60)
+                            if (minutes != draft.launchIntervalMinutes) {
+                                draft = draft.copy(launchIntervalMinutes = minutes)
+                                plannedLaunchAtMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(minutes.toLong())
+                            }
                         },
                         valueRange = 5f..60f,
                         steps = 10,
@@ -288,16 +305,16 @@ fun SettingsScreen(
                         "Права Android",
                         onClick = {
                             if (nameValid) {
-                                onOpenPermissions(draft.copy(displayName = draft.displayName.trim()))
+                                onOpenPermissions(draft.copy(displayName = draft.displayName.trim()), if (draft.lockEnabled) plannedLaunchAtMillis else null)
                             } else {
                                 nameErrorShown = true
                                 scope.launch { scrollState.animateScrollTo(0) }
                             }
                         }
                     )
-                    if (nextLaunchAtMillis > 0L) {
+                    if (plannedLaunchAtMillis > 0L) {
                         Text(
-                            "Следующий запуск: ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(nextLaunchAtMillis))}",
+                            "Следующий запуск: ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(plannedLaunchAtMillis))}",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -313,7 +330,7 @@ fun SettingsScreen(
                         if (saved.lockEnabled && !permissionsGranted) {
                             permissionDialogVisible = true
                         } else {
-                            onSave(saved)
+                            onSave(saved, if (saved.lockEnabled) plannedLaunchAtMillis else null)
                         }
                     } else {
                         nameErrorShown = true
@@ -326,6 +343,8 @@ fun SettingsScreen(
             LlGhostButton("Изменить PIN", onClick = onChangePin)
             LlGhostButton("Сбросить PIN", onClick = { resetDialogVisible = true }, contentColor = LlColors.TextSecondary)
             LlGhostButton("Назад", onClick = onBack, contentColor = LlColors.TextSecondary, elevated = true)
+            // Запас прокрутки позволяет полностью показать последнюю кнопку и её тень.
+            Spacer(Modifier.height(32.dp))
             if (resetDialogVisible) {
                 AlertDialog(
                     onDismissRequest = { resetDialogVisible = false },
@@ -347,13 +366,13 @@ fun SettingsScreen(
                     confirmButton = {
                         TextButton(onClick = {
                             permissionDialogVisible = false
-                            onOpenPermissions(draft.copy(displayName = draft.displayName.trim()))
+                            onOpenPermissions(draft.copy(displayName = draft.displayName.trim()), if (draft.lockEnabled) plannedLaunchAtMillis else null)
                         }) { Text("Продолжить") }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             permissionDialogVisible = false
-                            onSave(draft.copy(displayName = draft.displayName.trim(), lockEnabled = false))
+                            onSave(draft.copy(displayName = draft.displayName.trim(), lockEnabled = false), null)
                         }) { Text("Отмена") }
                     }
                 )
@@ -426,12 +445,15 @@ private fun CategoryToggle(label: String, checked: Boolean, onChange: (Boolean) 
 private fun settingsSliderColors() = SliderDefaults.colors(
     thumbColor = MaterialTheme.colorScheme.primary,
     activeTrackColor = MaterialTheme.colorScheme.primary,
-    inactiveTrackColor = MaterialTheme.colorScheme.outline,
+    // Точки не должны совпадать с дорожкой по цвету в тёмной теме.
+    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
     activeTickColor = MaterialTheme.colorScheme.onPrimary,
-    inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
     disabledThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
     disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-    disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+    disabledActiveTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+    disabledInactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
 )
 
 /** Выключенный переключатель также должен быть различим на тёмном фоне. */

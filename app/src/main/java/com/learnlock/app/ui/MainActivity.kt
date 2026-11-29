@@ -235,19 +235,18 @@ private fun LearnLockNav(
             BackHandler(onBack = returnToTask)
             SettingsScreen(
                 profile = vm.uiState.profile,
-                nextLaunchAtMillis = vm.uiState.session.nextLaunchAtMillis,
                 onChangePin = { navController.navigate("change_pin") },
-                onOpenPermissions = { profile ->
-                    vm.saveProfile(profile)
-                    navController.navigate("permissions")
+                onOpenPermissions = { profile, plannedLaunch ->
+                    vm.saveProfile(profile, plannedLaunch) {
+                        navController.navigate("permissions")
+                    }
                 },
                 onResetPin = {
                     vm.clearParentPin()
                     navController.navigate("change_pin") { launchSingleTop = true }
                 },
-                onSave = { profile ->
-                    vm.saveProfile(profile)
-                    vm.previewLock()
+                onSave = { profile, plannedLaunch ->
+                    vm.saveProfile(profile, plannedLaunch) { vm.previewLock() }
                 },
                 onBack = returnToTask
             )

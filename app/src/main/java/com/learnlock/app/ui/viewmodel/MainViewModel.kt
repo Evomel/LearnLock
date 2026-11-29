@@ -119,10 +119,10 @@ class MainViewModel(
 
     /**
      * Сохраняет профиль и синхронизирует мониторинг с [ChildProfileEntity.lockEnabled].
-     * Срок переписывается только если он ещё не задан или изменился интервал.
+     * При сохранении настроек записывает рассчитанный и показанный пользователю срок.
      * Выключение блокировки alarm снимает и новый срок не ставит.
      */
-    fun saveProfile(profile: ChildProfileEntity) {
+    fun saveProfile(profile: ChildProfileEntity, plannedLaunchAtMillis: Long? = null, onSaved: () -> Unit = {}) {
         if (!uiState.profileLoaded) return
         val before = uiState.profile
         viewModelScope.launch {
@@ -130,11 +130,13 @@ class MainViewModel(
             if (!stored.lockEnabled) {
                 LockController.cancelScheduledLaunch(getApplication())
                 LockController.stopMonitoring(getApplication())
+                onSaved()
                 return@launch
             }
-            repository.scheduleNextLaunchAfterProfileEdit(before, stored)
+            repository.scheduleNextLaunchAfterProfileEdit(before, stored, plannedLaunchAtMillis)
             LockController.startMonitoring(getApplication())
             LockController.scheduleNextLaunch(getApplication())
+            onSaved()
         }
     }
 

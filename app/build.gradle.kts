@@ -13,9 +13,9 @@ android {
         applicationId = "com.learnlock.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
-        buildConfigField("String", "BUILD_DATE", "\"17.11.2026\"")
+        versionCode = 3
+        versionName = "1.2"
+        buildConfigField("String", "BUILD_DATE", "\"29.11.2026\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

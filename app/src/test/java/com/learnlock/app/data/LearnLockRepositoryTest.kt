@@ -17,6 +17,46 @@ import java.util.concurrent.TimeUnit
 
 class LearnLockRepositoryTest {
     @Test
+    fun saveUsesDisplayedLaunchTimeEvenWhenIntervalIsUnchanged() = runBlocking {
+        val session = FakeSession().apply { setTasksSolved(3) }
+        val profile = ChildProfileEntity(lockEnabled = true, launchIntervalMinutes = 30)
+        val repository = repository(session, profile)
+        val displayed = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(30)
+
+        repository.scheduleNextLaunchAfterProfileEdit(profile, profile, displayed)
+
+        assertEquals(displayed, repository.observeSession().first().nextLaunchAtMillis)
+        assertEquals(3, repository.observeSession().first().tasksSolved)
+    }
+
+    @Test
+    fun enablingLockReplacesOldLaunchWithCurrentTimePlusInterval() = runBlocking {
+        val session = FakeSession().apply {
+            setNextLaunchAt(System.currentTimeMillis() - 5000)
+        }
+        val before = ChildProfileEntity(lockEnabled = false, launchIntervalMinutes = 30)
+        val repository = repository(session, before)
+        val started = System.currentTimeMillis()
+
+        repository.scheduleNextLaunchAfterProfileEdit(before, before.copy(lockEnabled = true))
+
+        assertTrue(repository.observeSession().first().nextLaunchAtMillis >= started + TimeUnit.MINUTES.toMillis(30))
+    }
+
+    @Test
+    fun expiredPreviewGetsFutureLaunchWithoutClearingProgress() = runBlocking {
+        val session = FakeSession().apply { setTasksSolved(2) }
+        val profile = ChildProfileEntity(lockEnabled = true, launchIntervalMinutes = 15)
+        val repository = repository(session, profile)
+        val started = System.currentTimeMillis()
+
+        repository.scheduleNextLaunchAfterProfileEdit(profile, profile, started - 1000)
+
+        assertTrue(repository.observeSession().first().nextLaunchAtMillis >= started + TimeUnit.MINUTES.toMillis(15))
+        assertEquals(2, repository.observeSession().first().tasksSolved)
+    }
+
+    @Test
     fun dueLaunchStaysDueWhenIntervalIsUnchanged() = runBlocking {
         val past = System.currentTimeMillis() - 5_000
         val session = FakeSession().apply {
@@ -236,6 +276,12 @@ private class FakeParentAuth : ParentAuthDao {
 }
 
 private class FakeStats : StatsDao {
+    override fun observeTotals(): Flow<AttemptTotals> = MutableStateFlow(
+        AttemptTotals(
+            correct = attempts.count { it.correct && !it.usedParentUnlock },
+            incorrect = attempts.count { !it.correct && !it.usedParentUnlock }
+        )
+    )
     val attempts = mutableListOf<TaskAttemptEntity>()
     override suspend fun insert(attempt: TaskAttemptEntity) {
         attempts += attempt
