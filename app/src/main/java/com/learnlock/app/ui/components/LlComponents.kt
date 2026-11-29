@@ -2,6 +2,9 @@ package com.learnlock.app.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -11,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,11 +52,24 @@ import com.learnlock.app.ui.theme.LlColors
 private val CardShape = RoundedCornerShape(24.dp)
 private val ButtonShape = RoundedCornerShape(18.dp)
 
+/** Общая анимация нажатия без изменения размеров разметки и области касания. */
+@Composable
+private fun buttonScale(source: MutableInteractionSource, enabled: Boolean): Float {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "buttonPress"
+    )
+    return scale
+}
+
+
 /**
  * Переиспользуемые Compose-компоненты tween-UI LearnLock (мята/коралл, Manrope).
  */
 
-/** Фоновый градиент; [energetic] — тёмный вариант для экрана задачи. */
+/** Общая тема и фон экрана по сохранённой настройке профиля. */
 @Composable
 fun LlBackground(
     modifier: Modifier = Modifier,
@@ -58,46 +77,16 @@ fun LlBackground(
     backgroundColor: Int = 0,
     content: @Composable () -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "bg")
-    val shift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shift"
-    )
-    val lightBackgrounds = listOf(
-        listOf(LlColors.Mist, Color(0xFFDFF3F1), LlColors.MistDeep),
-        listOf(Color(0xFFFFF3E8), Color(0xFFFFE4D1), Color(0xFFFFC9A8)),
-        listOf(Color(0xFFEAF2FF), Color(0xFFDCEBFF), Color(0xFFBCD7FF)),
-        listOf(Color(0xFFF7EEFF), Color(0xFFEBD8FF), Color(0xFFD8B9F7)),
-        listOf(Color(0xFFEAFBF2), Color(0xFFD4F2DF), Color(0xFFB7E5C7))
-    )
-    val selectedBackground = lightBackgrounds.getOrElse(backgroundColor.coerceIn(0, lightBackgrounds.lastIndex)) { lightBackgrounds.first() }
-    val brush = if (energetic) {
-        Brush.verticalGradient(
-            colors = listOf(
-                LlColors.Ink,
-                LlColors.InkSoft,
-                Color(0xFF12353A),
-                LlColors.MintDeep.copy(alpha = 0.55f + 0.2f * shift)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = selectedBackground.mapIndexed { index, color ->
-                color.copy(alpha = if (index == 1) 0.9f + 0.05f * shift else if (index == 2) 0.65f else 1f)
+    // Значение 5 зарезервировано для тёмной темы; старые цвета остаются светлой темой.
+    com.learnlock.app.ui.theme.LearnLockTheme(darkTheme = backgroundColor == 5) {
+        Box(
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        ) {
+            // MaterialTheme сам не заменяет цвет текста, унаследованный от внешнего Surface.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                content()
             }
-        )
-    }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(brush)
-    ) {
-        content()
+        }
     }
 }
 
@@ -131,12 +120,16 @@ fun LlPrimaryButton(
     elevated: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.labelLarge
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressScale = buttonScale(interaction, enabled)
     Button(
+        interactionSource = interaction,
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
+            .scale(pressScale)
             .then(if (elevated) Modifier.shadow(7.dp, ButtonShape) else Modifier),
         shape = ButtonShape,
         elevation = ButtonDefaults.buttonElevation(
@@ -147,10 +140,11 @@ fun LlPrimaryButton(
             disabledElevation = 0.dp
         ),
         colors = ButtonDefaults.buttonColors(
-            containerColor = LlColors.MintDeep,
-            contentColor = LlColors.TextOnAccent,
-            disabledContainerColor = LlColors.MistDeep,
-            disabledContentColor = LlColors.TextSecondary
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            // Неактивная кнопка тоже следует теме, а не использует фиксированный светлый фон.
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
     ) {
@@ -168,14 +162,18 @@ fun LlGhostButton(
     contentColor: Color = LlColors.TextPrimary,
     elevated: Boolean = true
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressScale = buttonScale(interaction, enabled)
     val fill = if (enabled) LlColors.SurfaceElevated else LlColors.Mist
     val label = if (enabled) contentColor else LlColors.TextSecondary
     Surface(
+        interactionSource = interaction,
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(52.dp)
+            .scale(pressScale),
         shape = ButtonShape,
         color = fill,
         contentColor = label,
@@ -210,7 +208,13 @@ fun LlChoiceTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scale = if (selected) 1.03f else 1f
+    val interaction = remember { MutableInteractionSource() }
+    val pressScale = buttonScale(interaction, enabled)
+    val selectionScale by animateFloatAsState(
+        targetValue = if (selected) 1.03f else 1f,
+        label = "answerSelection"
+    )
+    val scale = pressScale * selectionScale
     Box(
         modifier = modifier
             .height(64.dp)
@@ -227,7 +231,7 @@ fun LlChoiceTile(
             .clickable(
                 enabled = enabled,
                 indication = null,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 onClick = onClick
             )
             .padding(horizontal = 12.dp),

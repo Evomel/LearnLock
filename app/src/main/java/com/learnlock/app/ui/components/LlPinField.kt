@@ -36,7 +36,7 @@ internal fun LlPinField(
     label: String,
     labelStyle: TextStyle = MaterialTheme.typography.bodySmall
 ) {
-    val ink = LlColors.Ink
+    val ink = LlColors.TextPrimary
     val fill = LlColors.SurfaceElevated
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(

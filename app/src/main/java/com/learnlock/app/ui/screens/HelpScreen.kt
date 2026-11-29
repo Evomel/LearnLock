@@ -3,12 +3,14 @@ package com.learnlock.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.learnlock.app.BuildConfig
 import com.learnlock.app.ui.components.LlBackground
@@ -30,7 +32,13 @@ fun HelpScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Справка", style = MaterialTheme.typography.displayMedium, color = LlColors.MintDeep)
+            Text(
+                "Справка",
+                style = MaterialTheme.typography.displayMedium,
+                color = LlColors.MintDeep,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
             LlPanel {
                 Text("LearnLock", style = MaterialTheme.typography.headlineSmall, color = LlColors.MintDeep)
                 Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)

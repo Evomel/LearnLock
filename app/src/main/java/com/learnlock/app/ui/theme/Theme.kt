@@ -5,8 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
-private val LightColors = lightColorScheme(
+@Composable
+private fun lightColors() = lightColorScheme(
     primary = LlColors.MintDeep,
     onPrimary = LlColors.TextOnAccent,
     primaryContainer = LlColors.MintBright.copy(alpha = 0.25f),
@@ -25,7 +27,8 @@ private val LightColors = lightColorScheme(
     outline = LlColors.MistDeep
 )
 
-private val DarkColors = darkColorScheme(
+@Composable
+private fun darkColors() = darkColorScheme(
     primary = LlColors.MintBright,
     onPrimary = LlColors.Ink,
     primaryContainer = LlColors.MintDeep,
@@ -48,9 +51,11 @@ fun LearnLockTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = LlTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) darkColors() else lightColors(),
+            typography = LlTypography,
+            content = content
+        )
+    }
 }

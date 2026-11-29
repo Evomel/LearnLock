@@ -6,6 +6,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import kotlin.random.Random
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,20 +90,21 @@ fun LockTaskScreen(
         }
     }
 
-    var answer by remember(state.task?.id) { mutableStateOf("") }
     var parentPin by remember { mutableStateOf("") }
+    // Новый переход выбирается только при смене вопроса, а не при вводе ответа.
+    val animationStyle = remember(state.task?.id) { Random.nextInt(4) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // В альбомной ориентации уменьшаем отступы, чтобы задание и поле ответа не скрывались клавиатурой.
     val screenPadding = if (landscape) 10.dp else 20.dp
     val contentSpacing = if (landscape) 8.dp else 16.dp
 
-    LlBackground(energetic = true) {
+    LlBackground(backgroundColor = state.profile.backgroundColor) {
         if (state.loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     "Готовим челлендж…",
                     style = MaterialTheme.typography.titleLarge,
-                    color = LlColors.Mist
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
             return@LlBackground
@@ -116,7 +125,7 @@ fun LockTaskScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Настройки", tint = LlColors.Mist)
+                    Icon(Icons.Outlined.Settings, contentDescription = "Настройки", tint = MaterialTheme.colorScheme.onBackground)
                 }
                 IconButton(
                     // Статистика доступна прямо из задания и оформлена так же, как системные кнопки.
@@ -130,17 +139,17 @@ fun LockTaskScreen(
                     )
                 ) {
                     Icon(
-                        Icons.Outlined.PriorityHigh,
+                        Icons.Outlined.BarChart,
                         contentDescription = "Статистика",
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(onClick = onOpenHelp) {
-                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Справка", tint = LlColors.Mist)
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Справка", tint = MaterialTheme.colorScheme.onBackground)
                 }
             }
             LlBrandMark(
-                light = true
+                light = false
             )
             Text(
                 if (state.unlimited) {
@@ -149,18 +158,33 @@ fun LockTaskScreen(
                 } else {
                     "Решено: ${state.tasksSolved} из ${state.tasksRequired}"
                 },
-                color = LlColors.Mist,
+                color = MaterialTheme.colorScheme.onBackground,
                 style = if (landscape) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
 
             AnimatedContent(
-                targetState = state.task?.id to state.unlocked,
+                // Сохраняем саму задачу в переходе: уходящая карточка не должна исчезать раньше анимации.
+                targetState = state.task to state.unlocked,
+                contentKey = { (task, unlocked) -> task?.id to unlocked },
                 transitionSpec = {
-                    (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith fadeOut()
+                    val entrance = when (animationStyle) {
+                        0 -> slideInHorizontally(tween(550, easing = FastOutSlowInEasing)) { it / 5 }
+                        1 -> slideInHorizontally(tween(550, easing = FastOutSlowInEasing)) { -it / 5 }
+                        2 -> slideInVertically(tween(550, easing = FastOutSlowInEasing)) { it / 6 }
+                        else -> scaleIn(tween(550, easing = FastOutSlowInEasing), initialScale = 0.90f)
+                    }
+                    val departure = when (animationStyle) {
+                        0 -> slideOutHorizontally(tween(330)) { -it / 5 }
+                        1 -> slideOutHorizontally(tween(330)) { it / 5 }
+                        2 -> slideOutVertically(tween(330)) { -it / 6 }
+                        else -> scaleOut(tween(220), targetScale = 0.96f)
+                    }
+                    (entrance + fadeIn(tween(400, delayMillis = 100))) togetherWith
+                        (departure + fadeOut(tween(270)))
                 },
                 label = "task"
-            ) { (taskId, unlocked) ->
+            ) { (task, unlocked) ->
                 if (unlocked) {
                     LlPanel {
                         Text(
@@ -175,8 +199,10 @@ fun LockTaskScreen(
                         )
                     }
                 } else {
-                    val task = state.task
-                    if (task != null && taskId == task.id) {
+                    if (task != null) {
+                        var answer by remember(task.id) { mutableStateOf("") }
+                        // Пока старая карточка уходит, ответить на неё повторно уже нельзя.
+                        val currentTask = task.id == state.task?.id
                         LlPanel {
                             Text(
                                 task.category.displayNameRu(),
@@ -209,7 +235,7 @@ fun LockTaskScreen(
                                             }
                                         ),
                                         modifier = Modifier.fillMaxWidth(),
-                                        enabled = state.cooldownSeconds == 0,
+                                        enabled = currentTask && !state.checkingAnswer && state.cooldownSeconds == 0,
                                         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedContainerColor = LlColors.Surface,
@@ -226,28 +252,32 @@ fun LockTaskScreen(
                                     LlPrimaryButton(
                                         text = "Проверить",
                                         onClick = { onAnswer(answer) },
-                                        enabled = answer.isNotBlank() && state.cooldownSeconds == 0,
+                                        enabled = currentTask && !state.checkingAnswer && answer.isNotBlank() && state.cooldownSeconds == 0,
                                         coral = true
                                     )
                                 }
 
                                 AnswerInputType.CHOICE -> {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        task.choices.chunked(2).forEach { row ->
+                                        task.choices.chunked(2).forEachIndexed { rowIndex, row ->
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                row.forEach { choice ->
+                                                row.forEachIndexed { choiceIndex, choice ->
                                                     LlChoiceTile(
                                                         label = choice.label,
                                                         selected = answer == choice.label,
-                                                        enabled = state.cooldownSeconds == 0,
+                                                        enabled = currentTask && !state.checkingAnswer && state.cooldownSeconds == 0,
                                                         onClick = {
                                                             answer = choice.label
                                                             onAnswer(choice.label)
                                                         },
-                                                        modifier = Modifier.weight(1f)
+                                                        modifier = Modifier.weight(1f).animateEnterExit(
+                                                            enter = fadeIn(tween(350, delayMillis = 120 + (rowIndex * 2 + choiceIndex) * 70)) +
+                                                                slideInHorizontally(tween(420, delayMillis = 120 + (rowIndex * 2 + choiceIndex) * 70)) { it / 10 },
+                                                            exit = fadeOut(tween(180))
+                                                        )
                                                     )
                                                 }
                                                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -268,7 +298,7 @@ fun LockTaskScreen(
                                         else -> "Подсказка"
                                     },
                                     onClick = onUseHint,
-                                    enabled = canRevealMore,
+                                    enabled = currentTask && !state.checkingAnswer && canRevealMore,
                                     elevated = false
                                 )
                             }
@@ -285,13 +315,11 @@ fun LockTaskScreen(
             }
 
             state.feedback?.takeIf { !state.unlocked }?.let {
-                Text(it, color = LlColors.CoralSoft, textAlign = TextAlign.Center)
-            }
-            if (state.cooldownSeconds > 0) {
                 Text(
-                    "Пауза ${state.cooldownSeconds} с…",
-                    color = LlColors.MistDeep,
-                    style = MaterialTheme.typography.titleMedium
+                    it,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (it == "Верно") LlColors.MintDeep else LlColors.CoralSoft,
+                    textAlign = TextAlign.Center
                 )
             }
 
@@ -299,7 +327,7 @@ fun LockTaskScreen(
             if (!state.unlimited && !state.unlocked) {
                 Text(
                     "Чтобы разблокировать телефон, решите верно ${state.tasksRequired} заданий.",
-                    color = LlColors.MistDeep,
+                    color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -307,7 +335,7 @@ fun LockTaskScreen(
             if (state.profile.lockEnabled && !state.unlimited) {
                 Text(
                     "Родительский PIN всегда может отменить задание по расписанию.",
-                    color = LlColors.MistDeep,
+                    color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )

@@ -30,6 +30,7 @@ data class LockUiState(
     /** Пауза после ошибки, сек. */
     val cooldownSeconds: Int = 0,
     val showParentPin: Boolean = false,
+    val checkingAnswer: Boolean = false,
     val hasParentPin: Boolean = false,
     val unlocked: Boolean = false,
     val tasksSolved: Int = 0,
@@ -52,6 +53,12 @@ class LockViewModel(
         private set
 
     private var answerInFlight = false
+    private val answerSounds = com.learnlock.app.ui.sound.AnswerSounds(application)
+
+    override fun onCleared() {
+        answerSounds.release()
+        super.onCleared()
+    }
 
     /**
      * Загружает задачу.
@@ -88,6 +95,7 @@ class LockViewModel(
      * Можно нажать несколько раз, пока есть непросмотренные ступени.
      */
     fun useHint() {
+        if (uiState.checkingAnswer) return
         val task = uiState.task ?: return
         val steps = task.hintSteps()
         if (!uiState.profile.hintsEnabled) return
@@ -119,12 +127,21 @@ class LockViewModel(
         val task = uiState.task ?: return
         if (answerInFlight || uiState.cooldownSeconds > 0 || uiState.unlocked) return
         answerInFlight = true
+        uiState = uiState.copy(checkingAnswer = true)
         viewModelScope.launch {
             try {
-                if (task.matches(raw)) {
+                val correctAnswer = task.matches(raw)
+                // Читаем сохранённую настройку перед каждым сигналом, чтобы отключение действовало сразу.
+                if (repository.getProfileOrDefault().soundsEnabled) {
+                    answerSounds.play(correctAnswer)
+                }
+                if (correctAnswer) {
                     if (uiState.unlimited) {
                         repository.recordPracticeAttempt(task, correct = true, usedHint = uiState.hintUsed)
                         val correct = uiState.sessionCorrect + 1
+                        uiState = uiState.copy(sessionCorrect = correct, feedback = "Верно")
+                        delay(1000)
+                        if (uiState.unlocked) return@launch
                         uiState = uiState.copy(
                             sessionCorrect = correct,
                             task = repository.nextTask(),
@@ -132,11 +149,14 @@ class LockViewModel(
                             hintUsed = false,
                             hintLevel = 0,
                             currentHint = null,
-                            feedback = "Верно"
+                            feedback = null
                         )
                     } else {
                         val solved = repository.onCorrectAnswer(task, uiState.hintUsed)
                         val completed = solved >= uiState.tasksRequired
+                        uiState = uiState.copy(tasksSolved = solved, feedback = "Верно")
+                        delay(1000)
+                        if (uiState.unlocked) return@launch
                         if (completed) {
                             repository.scheduleNextLaunch(uiState.profile, resetProgress = true)
                             LockController.scheduleNextLaunch(application)
@@ -149,7 +169,7 @@ class LockViewModel(
                                 hintUsed = false,
                                 hintLevel = 0,
                                 currentHint = null,
-                                feedback = "Верно. Осталось заданий: ${uiState.tasksRequired - solved}"
+                                feedback = null
                             )
                         }
                     }
@@ -161,13 +181,13 @@ class LockViewModel(
                         repository.onWrongAnswer(task, uiState.hintUsed)
                         uiState = uiState.copy(feedback = "Неверно. Попробуй ещё раз.")
                     }
-                    for (sec in 2 downTo 1) {
-                        uiState = uiState.copy(cooldownSeconds = sec)
-                        delay(1000)
-                    }
+                    uiState = uiState.copy(cooldownSeconds = 1)
+                    delay(1000)
                     val refreshed = repository.nextTask()
                     uiState = uiState.copy(
                         task = refreshed,
+                        // Сообщение об ошибке относится только к предыдущему заданию.
+                        feedback = null,
                         hintVisible = false,
                         hintUsed = false,
                         hintLevel = 0,
@@ -177,6 +197,7 @@ class LockViewModel(
                 }
             } finally {
                 answerInFlight = false
+                uiState = uiState.copy(checkingAnswer = false)
             }
         }
     }

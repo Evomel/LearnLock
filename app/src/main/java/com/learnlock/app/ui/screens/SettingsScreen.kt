@@ -95,22 +95,17 @@ fun SettingsScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val backgroundChipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = LlColors.MintDeep,
-        selectedLabelColor = LlColors.TextOnAccent,
-        labelColor = Color.Black
-    )
 
-    val backgroundChoices = listOf(
-        "Мятный" to Color(0xFFEAF2F6),
-        "Персиковый" to Color(0xFFFFE4D1),
-        "Голубой" to Color(0xFFDCEBFF),
-        "Лавандовый" to Color(0xFFEBD8FF),
-        "Зелёный" to Color(0xFFD4F2DF)
-    )
+
+    val backgroundChoices = listOf("Светлая" to Color(0xFFEAF2F6), "Тёмная" to Color(0xFF121A24))
 
     key(draft.backgroundColor) {
         LlBackground(backgroundColor = draft.backgroundColor) {
+    val backgroundChipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = LlColors.MintDeep,
+        selectedLabelColor = LlColors.TextOnAccent,
+        labelColor = LlColors.TextPrimary
+    )
             Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -120,9 +115,17 @@ fun SettingsScreen(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Настройки", style = MaterialTheme.typography.displayMedium, color = LlColors.MintDeep)
+            Text(
+                "Настройки",
+                style = MaterialTheme.typography.displayMedium,
+                color = LlColors.MintDeep,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
 
+            // Отдельные панели используют тот же компонент, что и карточки статистики.
             LlPanel {
+                Text("Имя и возраст", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(
                     value = draft.displayName,
                     onValueChange = { value ->
@@ -149,14 +152,14 @@ fun SettingsScreen(
                     isError = nameErrorShown && !nameValid,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        cursorColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black,
-                        focusedBorderColor = Color.Black,
-                        unfocusedBorderColor = Color.Black,
-                        errorTextColor = Color.Black,
+                        focusedTextColor = LlColors.TextPrimary,
+                        unfocusedTextColor = LlColors.TextPrimary,
+                        cursorColor = LlColors.TextPrimary,
+                        focusedLabelColor = LlColors.TextPrimary,
+                        unfocusedLabelColor = LlColors.TextPrimary,
+                        focusedBorderColor = LlColors.TextPrimary,
+                        unfocusedBorderColor = LlColors.TextPrimary,
+                        errorTextColor = LlColors.TextPrimary,
                         errorBorderColor = LlColors.Coral
                     )
                 )
@@ -169,9 +172,12 @@ fun SettingsScreen(
                 }
 
                 Text("Возраст: ${draft.ageYears} лет", style = MaterialTheme.typography.titleMedium)
-                Slider(value = draft.ageYears.toFloat(), onValueChange = { draft = draft.copy(ageYears = it.toInt().coerceIn(5, 18)) }, valueRange = 5f..18f, steps = 12, colors = SliderDefaults.colors(thumbColor = LlColors.MintDeep, activeTrackColor = LlColors.Mint))
+                Slider(value = draft.ageYears.toFloat(), onValueChange = { draft = draft.copy(ageYears = it.toInt().coerceIn(5, 18)) }, valueRange = 5f..18f, steps = 12, colors = settingsSliderColors())
 
-                Text("Цвет фона", style = MaterialTheme.typography.titleMedium)
+            }
+
+            LlPanel {
+                Text("Тема оформления", style = MaterialTheme.typography.titleLarge)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,8 +185,8 @@ fun SettingsScreen(
                 ) {
                     backgroundChoices.forEachIndexed { index, (label, color) ->
                         FilterChip(
-                            selected = draft.backgroundColor == index,
-                            onClick = { draft = draft.copy(backgroundColor = index) },
+                            selected = (draft.backgroundColor == 5) == (index == 1),
+                            onClick = { draft = draft.copy(backgroundColor = if (index == 1) 5 else 0) },
                             label = { Text(label, maxLines = 1) },
                             leadingIcon = { androidx.compose.foundation.layout.Box(Modifier.size(14.dp).background(color, RoundedCornerShape(50))) },
                             colors = backgroundChipColors
@@ -188,6 +194,9 @@ fun SettingsScreen(
                     }
                 }
 
+            }
+
+            LlPanel {
                 Text("Упражнения", style = MaterialTheme.typography.titleLarge)
                 CategoryToggle("Математика", draft.mathEnabled) { enabled ->
                     draft = draft.copy(
@@ -233,6 +242,17 @@ fun SettingsScreen(
                     draft = draft.copy(hintsEnabled = it)
                 }
 
+            }
+
+            LlPanel {
+                Text("Звуки", style = MaterialTheme.typography.titleLarge)
+                CategoryToggle("Звуки ответов", draft.soundsEnabled) {
+                    draft = draft.copy(soundsEnabled = it)
+                }
+
+            }
+
+            LlPanel {
                 Text("Блокировка экрана", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -247,15 +267,12 @@ fun SettingsScreen(
                     Switch(
                         checked = draft.lockEnabled,
                         onCheckedChange = { draft = draft.copy(lockEnabled = it) },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = LlColors.MintDeep,
-                            checkedThumbColor = LlColors.SurfaceElevated
-                        )
+                        colors = settingsSwitchColors()
                     )
                 }
                 if (draft.lockEnabled) {
                     Text("Количество заданий: ${draft.tasksToUnlock}", style = MaterialTheme.typography.titleMedium)
-                    Slider(value = draft.tasksToUnlock.toFloat(), onValueChange = { draft = draft.copy(tasksToUnlock = it.toInt().coerceIn(1, 20)) }, valueRange = 1f..20f, steps = 18, colors = SliderDefaults.colors(thumbColor = LlColors.MintDeep, activeTrackColor = LlColors.Mint))
+                    Slider(value = draft.tasksToUnlock.toFloat(), onValueChange = { draft = draft.copy(tasksToUnlock = it.toInt().coerceIn(1, 20)) }, valueRange = 1f..20f, steps = 18, colors = settingsSliderColors())
                     Text("Время запуска: каждые ${draft.launchIntervalMinutes} мин", style = MaterialTheme.typography.titleMedium)
                     Slider(
                         value = draft.launchIntervalMinutes.toFloat(),
@@ -265,7 +282,7 @@ fun SettingsScreen(
                         },
                         valueRange = 5f..60f,
                         steps = 10,
-                        colors = SliderDefaults.colors(thumbColor = LlColors.MintDeep, activeTrackColor = LlColors.Mint)
+                        colors = settingsSliderColors()
                     )
                     LlGhostButton(
                         "Права Android",
@@ -399,10 +416,36 @@ private fun CategoryToggle(label: String, checked: Boolean, onChange: (Boolean) 
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = LlColors.MintDeep,
-                checkedThumbColor = LlColors.SurfaceElevated
-            )
+            colors = settingsSwitchColors()
         )
     }
 }
+
+/** Цвета всех состояний ползунка берутся из выбранной темы. */
+@Composable
+private fun settingsSliderColors() = SliderDefaults.colors(
+    thumbColor = MaterialTheme.colorScheme.primary,
+    activeTrackColor = MaterialTheme.colorScheme.primary,
+    inactiveTrackColor = MaterialTheme.colorScheme.outline,
+    activeTickColor = MaterialTheme.colorScheme.onPrimary,
+    inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    disabledThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+)
+
+/** Выключенный переключатель также должен быть различим на тёмном фоне. */
+@Composable
+private fun settingsSwitchColors() = SwitchDefaults.colors(
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedBorderColor = MaterialTheme.colorScheme.primary,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+    disabledCheckedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+    disabledCheckedThumbColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.38f),
+    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)
+)

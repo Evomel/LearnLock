@@ -7,8 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,8 +14,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -39,7 +39,7 @@ import com.learnlock.app.ui.components.LlPrimaryButton
 import com.learnlock.app.ui.theme.LlColors
 
 /** Форма обращения: сообщение, контактный email и необязательный скриншот. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedbackScreen(
     backgroundColor: Int = 0,
@@ -65,7 +65,13 @@ fun FeedbackScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Обратная связь", style = MaterialTheme.typography.displayMedium, color = LlColors.MintDeep)
+            Text(
+                "Обратная связь",
+                style = MaterialTheme.typography.displayMedium,
+                color = LlColors.MintDeep,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
             LlPanel {
                 Text(
                     "Тема обращения",
@@ -73,16 +79,20 @@ fun FeedbackScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    subjects.forEach { option ->
-                        FilterChip(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    subjects.forEachIndexed { index, option ->
+                        SegmentedButton(
                             selected = subject == option,
                             onClick = { subject = option },
-                            label = { Text(option, color = Color.Black) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = LlColors.Mint,
-                                selectedLabelColor = Color.Black,
-                                labelColor = Color.Black
+                            modifier = Modifier.weight(1f),
+                            shape = SegmentedButtonDefaults.itemShape(index, subjects.size),
+                            icon = {},
+                            label = { Text(option, textAlign = TextAlign.Center) },
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primary,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                                inactiveContainerColor = Color.White,
+                                inactiveContentColor = Color.Black
                             )
                         )
                     }
@@ -94,11 +104,11 @@ fun FeedbackScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black,
-                        cursorColor = Color.Black
+                        focusedTextColor = LlColors.TextPrimary,
+                        unfocusedTextColor = LlColors.TextPrimary,
+                        focusedLabelColor = LlColors.TextPrimary,
+                        unfocusedLabelColor = LlColors.TextPrimary,
+                        cursorColor = LlColors.TextPrimary
                     )
                 )
                 OutlinedTextField(
@@ -108,11 +118,11 @@ fun FeedbackScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black,
-                        cursorColor = Color.Black
+                        focusedTextColor = LlColors.TextPrimary,
+                        unfocusedTextColor = LlColors.TextPrimary,
+                        focusedLabelColor = LlColors.TextPrimary,
+                        unfocusedLabelColor = LlColors.TextPrimary,
+                        cursorColor = LlColors.TextPrimary
                     )
                 )
                 LlGhostButton(

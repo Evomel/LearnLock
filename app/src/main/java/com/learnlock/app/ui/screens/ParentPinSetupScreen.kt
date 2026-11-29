@@ -42,11 +42,6 @@ fun ParentPinSetupScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("PIN родителя", style = MaterialTheme.typography.displayMedium, color = LlColors.MintDeep)
-            Text(
-                "Хранится только локально в виде хеша.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LlColors.TextSecondary
-            )
             LlPinField(value = pin, onValueChange = { pin = it }, label = if (allowEmpty) "PIN (можно оставить пустым)" else "PIN (4–12 цифр)")
             LlPinField(value = confirm, onValueChange = { confirm = it }, label = "Повтор PIN")
             LlPrimaryButton("Сохранить", onClick = { onSave(pin) }, enabled = valid, coral = true)

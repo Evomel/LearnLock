@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 
 /** Состояние главного потока: профиль, сессия, статистика, флаг PIN. */
 data class MainUiState(
+    val welcomeCompleted: Boolean = false,
     val profile: ChildProfileEntity = ChildProfileEntity(),
     val session: SessionState = SessionState(),
     val hasParentPin: Boolean = false,
@@ -49,6 +50,9 @@ class MainViewModel(
             repository.ensureDefaults()
             val profile = repository.getProfileOrDefault()
             uiState = uiState.copy(
+                welcomeCompleted = getApplication<Application>()
+                    .getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("welcome_completed", false),
                 profile = profile,
                 profileLoaded = true,
                 hasParentPin = repository.hasParentPin(),
@@ -76,6 +80,14 @@ class MainViewModel(
                 }
             }
         }
+    }
+
+    /** Приветствие показывается один раз независимо от имени ребёнка и наличия PIN. */
+    fun completeWelcome() {
+        getApplication<Application>()
+            .getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("welcome_completed", true).apply()
+        uiState = uiState.copy(welcomeCompleted = true)
     }
 
     fun setPin(pin: String) {

@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Локальная Room-БД LearnLock.
  * Хранит профиль ребёнка, родительский PIN и историю попыток.
  *
- * Смена схемы идёт только по миграциям 2→3→4→5→6→7→8.
+ * Смена схемы идёт только по миграциям 2→3→4→5→6→7→8→9.
  * Неизвестная версия не пересоздаёт базу: профиль и PIN при этом сохраняются на диске,
  * а открытие завершается ошибкой Room.
  */
@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ParentAuthEntity::class,
         TaskAttemptEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -119,6 +119,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Сохраняет существующие профиль, PIN и статистику при добавлении звуков. */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE child_profile ADD COLUMN soundsEnabled INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         /** Создаёт singleton-подобную БД `learnlock.db` в application context. */
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "learnlock.db")
@@ -128,6 +135,7 @@ abstract class AppDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_5_6)
                 .addMigrations(MIGRATION_6_7)
                 .addMigrations(MIGRATION_7_8)
+                .addMigrations(MIGRATION_8_9)
                 .build()
     }
 }

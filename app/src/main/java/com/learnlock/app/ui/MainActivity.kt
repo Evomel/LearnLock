@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.learnlock.app.LearnLockApp
 import com.learnlock.app.ui.screens.HelpScreen
@@ -114,13 +113,6 @@ private fun LearnLockNav(
             navController.popBackStack()
         }
     }
-    val currentRoute by navController.currentBackStackEntryAsState()
-    val route = currentRoute?.destination?.route
-    BackHandler(
-        enabled = route in setOf("settings", "settings_pin", "help", "stats")
-    ) {
-        returnToTask()
-    }
     val vm: MainViewModel = viewModel(
         factory = MainViewModelFactory(app, app.container.repository)
     )
@@ -148,10 +140,10 @@ private fun LearnLockNav(
                 navController.navigate("stats")
                 onOpenRouteConsumed()
             }
-            else -> if (vm.uiState.profile.displayName == "Ребёнок") {
-                navController.navigate("onboarding")
-            } else {
-                vm.openTasksIfReady()
+            else -> when {
+                !vm.uiState.welcomeCompleted -> navController.navigate("onboarding") { launchSingleTop = true }
+                vm.uiState.profile.displayName == "Ребёнок" -> navController.navigate("settings") { launchSingleTop = true }
+                else -> vm.openTasksIfReady()
             }
         }
     }
@@ -165,6 +157,7 @@ private fun LearnLockNav(
                 backgroundColor = vm.uiState.profile.backgroundColor,
                 onContinueToSettings = { pin ->
                     if (pin.isNotBlank()) vm.setPin(pin)
+                    vm.completeWelcome()
                     navController.navigate("settings") { popUpTo("onboarding") { inclusive = true } }
                 }
             )
@@ -182,15 +175,23 @@ private fun LearnLockNav(
             )
         }
         composable("change_pin") {
+            // Сброс и смена PIN всегда возвращают в настройки, а не в технический launch.
+            val returnToSettings: () -> Unit = {
+                if (!navController.popBackStack("settings", inclusive = false)) {
+                    navController.navigate("settings") {
+                        popUpTo("change_pin") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            BackHandler(onBack = returnToSettings)
             ParentPinSetupScreen(
                 backgroundColor = vm.uiState.profile.backgroundColor,
                 onSave = { pin ->
                     vm.setPin(pin)
-                    navController.navigate("settings") {
-                        popUpTo("change_pin") { inclusive = true }
-                    }
+                    returnToSettings()
                 },
-                onBack = { navController.popBackStack() },
+                onBack = returnToSettings,
                 allowEmpty = true
             )
         }
@@ -208,6 +209,8 @@ private fun LearnLockNav(
             )
         }
         composable("settings_pin") {
+            // Обработчик внутри destination имеет приоритет над возвратом NavHost к пустому launch.
+            BackHandler(onBack = returnToTask)
             var error by remember { mutableStateOf<String?>(null) }
             ParentPinUnlockScreen(
                 backgroundColor = vm.uiState.profile.backgroundColor,
@@ -228,6 +231,8 @@ private fun LearnLockNav(
             )
         }
         composable("settings") {
+            // Обработчик внутри destination имеет приоритет над возвратом NavHost к пустому launch.
+            BackHandler(onBack = returnToTask)
             SettingsScreen(
                 profile = vm.uiState.profile,
                 nextLaunchAtMillis = vm.uiState.session.nextLaunchAtMillis,
@@ -238,7 +243,7 @@ private fun LearnLockNav(
                 },
                 onResetPin = {
                     vm.clearParentPin()
-                    navController.navigate("change_pin") { popUpTo("settings") { inclusive = true } }
+                    navController.navigate("change_pin") { launchSingleTop = true }
                 },
                 onSave = { profile ->
                     vm.saveProfile(profile)
@@ -248,6 +253,8 @@ private fun LearnLockNav(
             )
         }
         composable("stats") {
+            // Обработчик внутри destination имеет приоритет над возвратом NavHost к пустому launch.
+            BackHandler(onBack = returnToTask)
             StatsScreen(
                 attempts = vm.uiState.attempts,
                 totals = vm.uiState.attemptTotals,
@@ -256,6 +263,8 @@ private fun LearnLockNav(
             )
         }
         composable("help") {
+            // Обработчик внутри destination имеет приоритет над возвратом NavHost к пустому launch.
+            BackHandler(onBack = returnToTask)
             HelpScreen(
                 backgroundColor = vm.uiState.profile.backgroundColor,
                 onBack = returnToTask,

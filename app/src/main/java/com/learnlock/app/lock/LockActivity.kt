@@ -22,8 +22,8 @@ import com.learnlock.app.ui.viewmodel.LockViewModelFactory
 
 /**
  * Полноэкранная Activity с учебной задачей.
- * Показывается поверх lock-screen (флаги SHOW_WHEN_LOCKED и др.).
- * Кнопка Back блокируется, кроме режима preview с главного экрана.
+ * Системная блокировка телефона имеет приоритет над экраном задания.
+ * В свободном режиме Back сворачивает задачу Android, сохраняя текущий пример.
  */
 class LockActivity : ComponentActivity() {
     private var modeGeneration by mutableIntStateOf(0)
@@ -57,7 +57,9 @@ class LockActivity : ComponentActivity() {
                 override fun handleOnBackPressed() {
                     val practice = intent.getBooleanExtra(EXTRA_UNLIMITED, false) ||
                         intent.getBooleanExtra(EXTRA_FORCE_PREVIEW, false)
-                    if (practice) finish()
+                    // Под LockActivity остаётся техническая MainActivity без содержимого.
+                    // Сворачиваем всю задачу, чтобы не показывать её пустой экран.
+                    if (practice) moveTaskToBack(true)
                 }
             }
         )

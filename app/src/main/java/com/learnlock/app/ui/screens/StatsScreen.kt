@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.learnlock.app.data.TaskAttemptEntity
 import com.learnlock.app.data.AttemptTotals
@@ -50,12 +51,18 @@ fun StatsScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Статистика", style = MaterialTheme.typography.displayMedium, color = LlColors.MintDeep)
+            Text(
+                "Статистика",
+                style = MaterialTheme.typography.displayMedium,
+                color = LlColors.MintDeep,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
 
             LlPanel {
+                Text("Всего примеров: ${totals.correct + totals.incorrect}", style = MaterialTheme.typography.titleLarge)
                 Text("Верных ответов: ${totals.correct}", style = MaterialTheme.typography.titleLarge, color = LlColors.MintDeep)
                 Text("Неверных ответов: ${totals.incorrect}", style = MaterialTheme.typography.titleLarge, color = LlColors.Coral)
-                Text("Всего примеров: ${totals.correct + totals.incorrect}", style = MaterialTheme.typography.titleLarge)
             }
 
             if (subjectAccuracy.isNotEmpty()) {

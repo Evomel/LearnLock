@@ -25,7 +25,7 @@ data class ChildProfileEntity(
     /** Старое поле длительности доступа. Запуском и показом не управляет. */
     val accessDurationMinutes: Int = 5,
     val tasksToUnlock: Int = 10,
-    /** Вариант фона главного и экранов настроек. */
+    /** Тема: 5 — тёмная; 0 и старые варианты 1–4 — светлая. */
     val backgroundColor: Int = 0,
     val mathEnabled: Boolean = true,
     val readingEnabled: Boolean = true,
@@ -38,6 +38,9 @@ data class ChildProfileEntity(
     /** После стольких ошибок подряд генератор упрощает задачу. */
     val maxWrongBeforeEasier: Int = 3,
     val hintsEnabled: Boolean = true,
+    /** Звуковые сигналы правильного и неправильного ответа. */
+    @androidx.room.ColumnInfo(defaultValue = "1")
+    val soundsEnabled: Boolean = true,
     /** Главный рубильник: слушать сон/пробуждение и показывать задачи. */
     val lockEnabled: Boolean = false
 )
