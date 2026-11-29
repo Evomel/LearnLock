@@ -9,16 +9,19 @@ package com.learnlock.taskengine
  * - Федеральная рабочая программа «Математика» 1–4 классы
  *   (содержание по классам: пределы чисел, введение ×/÷).
  *
- * Соответствие возраста классу — как в [SchoolVocabulary.gradeForAge]
- * (типичный возраст на конец/середину учебного года):
- * до 7 → 1 класс, 8 → 2, 9 → 3, 10+ → 4 и далее.
+ * [gradeBand]: 0 = дошколка (≤5), далее как школьный класс.
+ * [schoolGrade]: 1..4 — совпадает с [SchoolVocabulary.gradeForAge]
+ * (≤7 → 1, 8 → 2, 9 → 3, 10+ → 4).
  *
  * Это практический потолок для генератора LearnLock, а не полный
  * учебный план: приложение выдаёт короткие устные задания.
  */
 object AgeCurriculum {
 
-    /** Школьный класс-ориентир 0 (дошколка) … 4+. */
+    /**
+     * Класс-ориентир навыков: 0 (дошколка) … 4+.
+     * Дошколка отделена от 1 класса, чтобы резать ×/÷ и EN раньше словаря.
+     */
     fun gradeBand(ageYears: Int): Int = when {
         ageYears <= 5 -> 0
         ageYears <= 7 -> 1
@@ -26,6 +29,9 @@ object AgeCurriculum {
         ageYears == 9 -> 3
         else -> 4
     }
+
+    /** Школьный класс 1..4 для словаря и «классных» ориентиров; делегирует [SchoolVocabulary]. */
+    fun schoolGrade(ageYears: Int): Int = SchoolVocabulary.gradeForAge(ageYears)
 
     /**
      * Навыки, допустимые для возраста без ручного preferredSkill.
@@ -48,13 +54,14 @@ object AgeCurriculum {
                 SkillTag.MATH_COMPARE,
                 SkillTag.MATH_MUL,
                 SkillTag.MATH_DIV,
-                SkillTag.MATH_MIX
+                SkillTag.MATH_MIX,
+                SkillTag.MATH_FORMULA
             )
         }
         val reading = when (grade) {
             0, 1 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD)
-            2 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM)
-            else -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM)
+            2 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM, SkillTag.READ_ANTONYM)
+            else -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM, SkillTag.READ_ANTONYM)
         }
         val logic = when (grade) {
             0 -> setOf(SkillTag.LOGIC_SEQ, SkillTag.LOGIC_ANALOGY)
@@ -67,9 +74,9 @@ object AgeCurriculum {
             )
             else -> SkillTag.entries.filter { it.category == TaskCategory.LOGIC }.toSet()
         }
-        // Английский в НОО обычно со 2 класса; неправильные глаголы — постепенно.
+        // Английский в НОО обычно со 2 класса; до этого категория EN пропускается ротатором.
         val english = when (grade) {
-            0, 1 -> setOf(SkillTag.ENG_VOCAB)
+            0, 1 -> emptySet()
             2 -> setOf(SkillTag.ENG_VOCAB, SkillTag.ENG_IRREGULAR)
             else -> setOf(SkillTag.ENG_VOCAB, SkillTag.ENG_IRREGULAR, SkillTag.ENG_THREE_FORMS)
         }
@@ -107,6 +114,11 @@ object AgeCurriculum {
                 2 -> 50
                 3 -> 100
                 else -> 200
+            }
+            SkillTag.MATH_FORMULA -> when (grade) {
+                0, 1, 2 -> 10
+                3 -> 20
+                else -> 50
             }
             else -> 20
         }

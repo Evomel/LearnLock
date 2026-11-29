@@ -50,52 +50,60 @@ class SubjectRegressionTest {
     private fun runSubjectRegression(category: TaskCategory) {
         val provider = providers.getValue(category)
         val skills = SkillTag.entries.filter { it.category == category }
-        repeat(samplesPerSubject) { i ->
+        var generated = 0
+        var i = 0
+        while (generated < samplesPerSubject && i < samplesPerSubject * 4) {
             val age = ages[i % ages.size]
+            i++
+            val allowedSkills = skills.filter { AgeCurriculum.isSkillAllowed(age, it) }
+            if (allowedSkills.isEmpty()) continue
             val profile = DifficultyProfile(
                 ageYears = age,
-                offset = listOf(-1, 0, 0, 1)[i % 4],
-                forceEasier = i % 11 == 0,
-                recentAccuracy = listOf(0.4, 0.7, 0.9)[i % 3]
+                offset = listOf(-1, 0, 0, 1)[generated % 4],
+                forceEasier = generated % 11 == 0,
+                recentAccuracy = listOf(0.4, 0.7, 0.9)[generated % 3]
             )
-            val preferred = skills
-                .filter { AgeCurriculum.isSkillAllowed(age, it) }
-                .let { allowed ->
-                    when {
-                        allowed.isEmpty() -> null
-                        i % 3 == 0 -> null
-                        else -> allowed[i % allowed.size]
-                    }
-                }
-            val seed = category.ordinal * 100_000 + i * 37 + age * 13
+            val preferred = when {
+                generated % 3 == 0 -> null
+                else -> allowedSkills[generated % allowedSkills.size]
+            }
+            val seed = category.ordinal * 100_000 + generated * 37 + age * 13
             val task = try {
                 provider.generate(profile, Random(seed), preferred)
             } catch (e: Throwable) {
-                fail("[$category #$i age=$age skill=$preferred] генерация упала: ${e.message}", e)
+                fail("[$category #$generated age=$age skill=$preferred] генерация упала: ${e.message}", e)
             }
-            assertTaskOk(task, category, age, seed, i)
+            assertTaskOk(task, category, age, seed, generated)
+            generated++
         }
+        assertTrue(generated >= samplesPerSubject, "$category: мало сэмплов $generated")
     }
 
     private fun runEngineCategoryRegression(category: TaskCategory) {
         val engine = TaskEngine(random = Random(category.ordinal * 999 + 7))
-        repeat(samplesPerSubject) { i ->
+        var generated = 0
+        var i = 0
+        while (generated < samplesPerSubject && i < samplesPerSubject * 4) {
             val age = ages[i % ages.size]
+            i++
+            if (AgeCurriculum.allowedSkills(age).none { it.category == category }) continue
             val task = try {
                 engine.nextTask(
                     TaskRequest(
                         ageYears = age,
                         enabledCategories = setOf(category),
-                        difficultyOffset = listOf(-1, 0, 1)[i % 3],
-                        forceEasier = i % 9 == 0,
-                        recentAccuracy = 0.55 + (i % 5) * 0.08
+                        difficultyOffset = listOf(-1, 0, 1)[generated % 3],
+                        forceEasier = generated % 9 == 0,
+                        recentAccuracy = 0.55 + (generated % 5) * 0.08
                     )
                 )
             } catch (e: Throwable) {
-                fail("[engine $category #$i age=$age] генерация упала: ${e.message}", e)
+                fail("[engine $category #$generated age=$age] генерация упала: ${e.message}", e)
             }
-            assertTaskOk(task, category, age, seed = i, index = i)
+            assertTaskOk(task, category, age, seed = generated, index = generated)
+            generated++
         }
+        assertTrue(generated >= samplesPerSubject, "engine $category: мало сэмплов $generated")
     }
 
     private fun assertTaskOk(
@@ -160,8 +168,12 @@ class SubjectRegressionTest {
 
     private fun assertChoiceOk(task: Task, ctx: String) {
         val minChoices = when (task.skillTag) {
-            SkillTag.MATH_COMPARE, SkillTag.MATH_MIX, SkillTag.LOGIC_WORD -> 2
-            else -> 4
+            SkillTag.LOGIC_SEQ, SkillTag.LOGIC_PATTERN -> 4
+            // знак сравнения: ровно 3 (>, <, =); «кто/число» — до 4
+            SkillTag.MATH_COMPARE -> 3
+            SkillTag.MATH_MIX, SkillTag.LOGIC_WORD -> 2
+            // текстовый CHOICE без мусорных fillers может быть 2..4
+            else -> 2
         }
         assertTrue(
             task.choices.size >= minChoices,
@@ -169,6 +181,12 @@ class SubjectRegressionTest {
         )
         if (task.skillTag == SkillTag.LOGIC_SEQ || task.skillTag == SkillTag.LOGIC_PATTERN) {
             assertEquals(4, task.choices.size, "для ${task.skillTag} нужно ровно 4: $ctx")
+        }
+        task.choices.forEach { choice ->
+            assertTrue(
+                !Regex("""_\d+$""").containsMatchIn(choice.label),
+                "мусорный filler в кнопке «${choice.label}»: $ctx"
+            )
         }
         val labels = task.choices.map { Task.normalize(it.label) }
         assertEquals(labels.size, labels.distinct().size, "дубли кнопок: ${task.choices} / $ctx")

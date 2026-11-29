@@ -20,7 +20,10 @@ object TaskChoices {
 
     /**
      * Верный ответ + дистракторы; итог перемешан.
-     * По умолчанию собирает ровно [total] кнопок (обычно 4).
+     *
+     * Для чисел недостающие варианты добиваются соседними значениями.
+     * Для текста **не** создаются мусорные `answer_1` — если дистракторов мало,
+     * кнопок будет меньше [total] (минимум 2 при наличии хотя бы одного wrong).
      */
     fun withAnswer(
         answer: String,
@@ -35,25 +38,29 @@ object TaskChoices {
             .filter { it.isNotEmpty() && Task.normalize(it) != normalizedAnswer }
             .forEach { pool.add(it) }
 
-        var n = 1
         val answerInt = answer.toIntOrNull()
-        while (pool.size < total - 1) {
-            val filler = if (answerInt != null) {
-                (answerInt + n).toString()
-            } else {
-                "${answer}_$n"
+        if (answerInt != null) {
+            var n = 1
+            while (pool.size < total - 1) {
+                val filler = (answerInt + n).toString()
+                if (Task.normalize(filler) != normalizedAnswer) pool.add(filler)
+                n++
+                if (n > 200) break
             }
-            if (Task.normalize(filler) != normalizedAnswer) pool.add(filler)
-            n++
-            if (n > 200) break
+            val distractors = pool.toList().shuffled(random).take(total - 1)
+            val labels = distractors + answer
+            check(labels.distinctBy { Task.normalize(it) }.size == total) {
+                "ожидали $total вариантов, собрали ${labels.distinctBy { Task.normalize(it) }} (answer=$answer)"
+            }
+            return shuffled(labels, random)
         }
 
-        val distractors = pool.toList().shuffled(random).take(total - 1)
-        val labels = distractors + answer
-        check(labels.distinctBy { Task.normalize(it) }.size == total) {
-            "ожидали $total вариантов, собрали ${labels.distinctBy { Task.normalize(it) }} (answer=$answer)"
+        check(pool.isNotEmpty()) {
+            "нет текстовых дистракторов для «$answer» — нельзя собрать CHOICE без мусора"
         }
-        return shuffled(labels, random)
+        val take = minOf(total - 1, pool.size)
+        val distractors = pool.toList().shuffled(random).take(take)
+        return shuffled(distractors + answer, random)
     }
 
     /** Ровно [count] вариантов или ошибка — для числовых последовательностей. */

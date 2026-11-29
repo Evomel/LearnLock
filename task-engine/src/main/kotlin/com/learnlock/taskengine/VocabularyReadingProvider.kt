@@ -13,19 +13,48 @@ class VocabularyReadingProvider(
 ) : TaskProvider {
     override val category: TaskCategory = TaskCategory.READING
 
+    private data class SynonymSet(
+        val word: String,
+        val answer: String,
+        val nearWrong: List<String>
+    )
+
+    private data class AntonymSet(
+        val word: String,
+        val answer: String,
+        val nearWrong: List<String>
+    )
+
     private val synonyms = listOf(
-        Triple("большой", listOf("огромный", "маленький", "тихий", "новый"), "огромный"),
-        Triple("грустный", listOf("печальный", "весёлый", "громкий", "острый"), "печальный"),
-        Triple("быстрый", listOf("скорый", "медленный", "мягкий", "длинный"), "скорый"),
-        Triple("умный", listOf("разумный", "глупый", "сырой", "узкий"), "разумный"),
-        Triple("храбрый", listOf("смелый", "трусливый", "круглый", "кислый"), "смелый"),
-        Triple("аккуратно", listOf("тщательно", "небрежно", "громко", "поздно"), "тщательно"),
-        Triple("интересный", listOf("занимательный", "скучный", "мокрый", "острый"), "занимательный"),
-        Triple("прекрасный", listOf("замечательный", "плохой", "тяжёлый", "пустой"), "замечательный"),
-        Triple("медленно", listOf("неторопливо", "быстро", "ярко", "сухо"), "неторопливо"),
-        Triple("приветливо", listOf("дружелюбно", "злобно", "тихо", "узко"), "дружелюбно"),
-        Triple("смелый", listOf("храбрый", "робкий", "тихий", "узкий"), "храбрый"),
-        Triple("красивый", listOf("прекрасный", "уродливый", "громкий", "острый"), "прекрасный")
+        SynonymSet("большой", "огромный", listOf("маленький", "высокий", "тяжёлый")),
+        SynonymSet("грустный", "печальный", listOf("весёлый", "тихий", "сердитый")),
+        SynonymSet("быстрый", "скорый", listOf("медленный", "резкий", "короткий")),
+        SynonymSet("умный", "разумный", listOf("глупый", "хитрый", "смелый")),
+        SynonymSet("храбрый", "смелый", listOf("трусливый", "сильный", "добрый")),
+        SynonymSet("аккуратно", "тщательно", listOf("небрежно", "быстро", "тихо")),
+        SynonymSet("интересный", "занимательный", listOf("скучный", "смешной", "редкий")),
+        SynonymSet("прекрасный", "замечательный", listOf("плохой", "обычный", "яркий")),
+        SynonymSet("медленно", "неторопливо", listOf("быстро", "тихо", "редко")),
+        SynonymSet("приветливо", "дружелюбно", listOf("злобно", "строго", "мягко")),
+        SynonymSet("красивый", "прекрасный", listOf("уродливый", "яркий", "чистый")),
+        SynonymSet("тихий", "спокойный", listOf("громкий", "быстрый", "резкий")),
+        SynonymSet("честный", "правдивый", listOf("хитрый", "ложный", "ленивый")),
+        SynonymSet("тёплый", "горячий", listOf("холодный", "мягкий", "сырой")),
+        SynonymSet("осторожно", "бережно", listOf("громко", "быстро", "небрежно")),
+        SynonymSet("редкий", "нечастый", listOf("частый", "дальний", "мелкий"))
+    )
+
+    private val antonyms = listOf(
+        AntonymSet("большой", "маленький", listOf("огромный", "широкий", "высокий")),
+        AntonymSet("весёлый", "грустный", listOf("радостный", "шумный", "быстрый")),
+        AntonymSet("день", "ночь", listOf("утро", "свет", "закат")),
+        AntonymSet("быстро", "медленно", listOf("резко", "скоро", "рано")),
+        AntonymSet("тёплый", "холодный", listOf("горячий", "мягкий", "сухой")),
+        AntonymSet("высокий", "низкий", listOf("длинный", "тонкий", "ровный")),
+        AntonymSet("добрый", "злой", listOf("смелый", "ласковый", "честный")),
+        AntonymSet("светлый", "тёмный", listOf("яркий", "чистый", "блестящий")),
+        AntonymSet("полный", "пустой", listOf("целый", "ровный", "глубокий")),
+        AntonymSet("широкий", "узкий", listOf("длинный", "большой", "просторный"))
     )
 
     private val oddHintByCategory = mapOf(
@@ -55,9 +84,10 @@ class VocabularyReadingProvider(
         val skill = AgeCurriculum.clampSkill(profile.ageYears, preferredSkill, category)
             ?: pickSkill(profile.ageYears, random)
         return when (skill) {
-            SkillTag.READ_LETTER -> missingLetter(profile, level, random)
+            SkillTag.READ_LETTER -> if (level >= 4 && random.nextInt(4) == 0) wordByLetter(level, random) else missingLetter(profile, level, random)
             SkillTag.READ_ODD -> oddOne(level, random)
             SkillTag.READ_SYNONYM -> synonym(level, random)
+            SkillTag.READ_ANTONYM -> antonym(level, random)
             else -> missingLetter(profile, level, random)
         }
     }
@@ -71,14 +101,21 @@ class VocabularyReadingProvider(
 
     /** Задание: угадать пропущенную букву в словарном слове. */
     private fun missingLetter(profile: DifficultyProfile, level: Int, random: Random): Task {
-        val pool = SchoolVocabulary.wordItemsForAge(profile.ageYears)
-            .ifEmpty { SchoolVocabulary.wordItemsForAge(8) }
-        val item = pool.random(random)
+        val words = SchoolVocabulary.letterWordsForAge(profile.ageYears)
+            .ifEmpty { SchoolVocabulary.letterWordsForAge(8) }
+        val word = words.random(random)
+        val item = SchoolVocabulary.toWordItem(word, random)
+            ?: error("слово «$word» не подходит для пропуска буквы")
         val chars = item.word.toCharArray()
         val missing = chars[item.missingIndex]
         chars[item.missingIndex] = '_'
         val promptWord = chars.concatToString()
-        val distractors = ('А'..'Я').filter { it != missing }.shuffled(random).take(3).map { it.toString() }
+        // Дистракторы того же класса: гласная → гласные, согласная → согласные.
+        val peers = SchoolVocabulary.sameClassLetters(missing)
+        val distractors = peers.shuffled(random).take(3).map { it.toString() }
+        require(distractors.size >= 3) {
+            "мало букв того же класса для «$missing» в $promptWord (peers=${peers.size})"
+        }
         return Task(
             id = "read-miss-${item.word}",
             category = category,
@@ -95,6 +132,51 @@ class VocabularyReadingProvider(
                 "Произнеси слово по слогам",
                 "Это словарное слово — произнеси и вспомни написание"
             ),
+            difficultyLevel = level,
+            skillTag = SkillTag.READ_LETTER
+        )
+    }
+
+    /** Выбери слово на нужную букву — короткий и более «игровой» вариант READ_LETTER. */
+    private fun wordByLetter(level: Int, random: Random): Task {
+        val vLevel = levelForVocab(level)
+        val categories = vocab.categories(vLevel).toList()
+            .filter { vocab.distinctWords(vLevel, it).count { word -> word.firstOrNull()?.isLetter() == true } >= 4 }
+        if (categories.isEmpty()) {
+            val letter = "А"
+            return Task(
+                id = "read-letter-pick-fallback-$letter",
+                category = category,
+                prompt = "Какое слово начинается на букву $letter?",
+                inputType = AnswerInputType.CHOICE,
+                choices = TaskChoices.withAnswer("арбуз", listOf("дом", "кот", "мяч"), random),
+                acceptedAnswers = listOf("арбуз"),
+                hint = "Смотри на первую букву слова",
+                hints = Task.buildHints("Прочитай слова вслух", "Смотри на первую букву слова"),
+                difficultyLevel = level,
+                skillTag = SkillTag.READ_LETTER
+            )
+        }
+
+        val categoryName = categories.random(random)
+        val words = vocab.distinctWords(vLevel, categoryName)
+            .filter { it.firstOrNull()?.isLetter() == true }
+            .shuffled(random)
+        val answer = words.first()
+        val letter = answer.first().uppercaseChar()
+        val wrong = words.drop(1)
+            .filter { it.first().uppercaseChar() != letter }
+            .take(6)
+            .ifEmpty { vocab.categories(vLevel).flatMap { vocab.distinctWords(vLevel, it) }.filter { it.firstOrNull()?.uppercaseChar() != letter }.take(6) }
+        return Task(
+            id = "read-letter-pick-$categoryName-$letter-${answer.hashCode()}",
+            category = category,
+            prompt = "Какое слово начинается на букву $letter?",
+            inputType = AnswerInputType.CHOICE,
+            choices = TaskChoices.withAnswer(answer, wrong, random),
+            acceptedAnswers = listOf(answer),
+            hint = "Смотри на первую букву слова",
+            hints = Task.buildHints("Прочитай слова вслух", "Смотри на первую букву слова"),
             difficultyLevel = level,
             skillTag = SkillTag.READ_LETTER
         )
@@ -151,7 +233,11 @@ class VocabularyReadingProvider(
             Triple(listOf("собака", "корова", "лягушка"), "тетрадь", "Три слова — животные"),
             Triple(listOf("тетрадь", "пенал", "карандаш"), "морковь", "Три слова — школьные предметы"),
             Triple(listOf("январь", "февраль", "сентябрь"), "улица", "Три слова — месяцы"),
-            Triple(listOf("понедельник", "вторник", "пятница"), "магазин", "Три слова — дни недели")
+            Triple(listOf("понедельник", "вторник", "пятница"), "магазин", "Три слова — дни недели"),
+            Triple(listOf("кровать", "шкаф", "стул"), "слива", "Три слова — мебель"),
+            Triple(listOf("молоко", "сыр", "йогурт"), "трамвай", "Три слова — молочные продукты"),
+            Triple(listOf("берёза", "дуб", "сосна"), "карандаш", "Три слова — деревья"),
+            Triple(listOf("река", "озеро", "море"), "варежки", "Три слова — водоёмы")
         )
         val (base, odd, hint) = groups.random(random)
         val choices = TaskChoices.shuffled(base + odd, random)
@@ -171,13 +257,14 @@ class VocabularyReadingProvider(
 
     /** Выбор синонима из заранее заданной тройки слов. */
     private fun synonym(level: Int, random: Random): Task {
-        val (word, options, answer) = synonyms.random(random)
+        val item = synonyms.random(random)
+        val answer = item.answer
         return Task(
-            id = "read-syn-$word",
+            id = "read-syn-${item.word}",
             category = category,
-            prompt = "Выбери синоним к слову «$word»",
+            prompt = "Выбери синоним к слову «${item.word}»",
             inputType = AnswerInputType.CHOICE,
-            choices = TaskChoices.shuffled(options, random),
+            choices = TaskChoices.withAnswer(answer, item.nearWrong, random),
             acceptedAnswers = listOf(answer),
             hint = "Синоним — слово с похожим смыслом",
             hints = Task.buildHints(
@@ -186,6 +273,27 @@ class VocabularyReadingProvider(
             ),
             difficultyLevel = level,
             skillTag = SkillTag.READ_SYNONYM
+        )
+    }
+
+    /** Выбор антонима из заранее заданной тройки слов. */
+    private fun antonym(level: Int, random: Random): Task {
+        val item = antonyms.random(random)
+        val answer = item.answer
+        return Task(
+            id = "read-ant-${item.word}",
+            category = category,
+            prompt = "Выбери слово с противоположным значением к «${item.word}»",
+            inputType = AnswerInputType.CHOICE,
+            choices = TaskChoices.withAnswer(answer, item.nearWrong, random),
+            acceptedAnswers = listOf(answer),
+            hint = "Антоним — слово с противоположным смыслом",
+            hints = Task.buildHints(
+                "Ищи не похожее по смыслу, а противоположное",
+                "Антоним — слово с противоположным смыслом"
+            ),
+            difficultyLevel = level,
+            skillTag = SkillTag.READ_ANTONYM
         )
     }
 }

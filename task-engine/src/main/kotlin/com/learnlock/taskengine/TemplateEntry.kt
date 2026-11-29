@@ -3,19 +3,30 @@ package com.learnlock.taskengine
 /**
  * Запись шаблона математической (или иной) задачи из ресурсного файла.
  *
- * Формат строки ресурса: `skillTag|level|template|hint`
+ * Формат строки ресурса: `skillTag|level|template|hint` или
+ * `skillTag|level|template|hint|answerExpr` (опциональная формула ответа для MATH_MIX).
  *
  * @property level максимальный уровень сложности, для которого применим шаблон (1..10)
  * @property template текст с плейсхолдерами `{var}`
+ * @property answerExpr компактная формула ответа (`a*b+c`, `a+b-c`, `money>=price`, …); `null` — считать по эвристике
  */
 data class TemplateEntry(
     val skillTag: SkillTag,
     val level: Int,
     val template: String,
-    val hint: String
+    val hint: String,
+    val answerExpr: String? = null
 ) {
     /** Имена переменных, извлечённые из [template]. */
     val variables: Set<String> = TemplateEngine.variablesOf(template)
+
+    /** Нужны ли операнды в пределах табличного умножения (`maxProduct`). */
+    fun needsProductOperands(): Boolean {
+        val expr = answerExpr?.replace(" ", "").orEmpty()
+        if ('*' in expr) return true
+        val lower = template.lowercase()
+        return "×" in template || "*" in template || "умнож" in lower
+    }
 }
 
 /**
@@ -30,14 +41,21 @@ object TemplateCatalog {
     /**
      * Шаблоны для навыка, подходящие для данного [level] (фильтр `entry.level <= level`).
      *
-     * Если подходящих нет — возвращает все шаблоны данного навыка без фильтра по уровню.
+     * Если подходящих нет — берёт шаблоны с **минимальным** level навыка среди тех,
+     * что выше текущего (ближайшая ступень вверх), а не весь каталог навыка.
      *
      * @param skill тег математического навыка
      * @param level текущий уровень сложности ученика
      */
-    fun mathFor(skill: SkillTag, level: Int): List<TemplateEntry> =
-        mathTemplates().filter { it.skillTag == skill && it.level <= level.coerceIn(1, 10) }
-            .ifEmpty { mathTemplates().filter { it.skillTag == skill } }
+    fun mathFor(skill: SkillTag, level: Int): List<TemplateEntry> {
+        val capped = level.coerceIn(1, 10)
+        val forSkill = mathTemplates().filter { it.skillTag == skill }
+        if (forSkill.isEmpty()) return emptyList()
+        val atOrBelow = forSkill.filter { it.level <= capped }
+        if (atOrBelow.isNotEmpty()) return atOrBelow
+        val minAbove = forSkill.filter { it.level > capped }.minOfOrNull { it.level } ?: return forSkill
+        return forSkill.filter { it.level == minAbove }
+    }
 
     /** Читает и парсит файл шаблонов; отсутствующий ресурс даёт пустой список. */
     private fun load(path: String): List<TemplateEntry> {
@@ -60,6 +78,7 @@ object TemplateCatalog {
         val template = parts[2].trim()
         val hint = parts[3].trim()
         if (template.isEmpty()) return null
-        return TemplateEntry(skill, level, template, hint)
+        val answerExpr = parts.getOrNull(4)?.trim()?.takeIf { it.isNotEmpty() }
+        return TemplateEntry(skill, level, template, hint, answerExpr)
     }
 }

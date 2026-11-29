@@ -24,9 +24,32 @@ object SchoolVocabulary {
     data class WordItem(val word: String, val missingIndex: Int)
 
     private val vowels = setOf('А', 'Е', 'Ё', 'И', 'О', 'У', 'Ы', 'Э', 'Ю', 'Я')
+    private val signs = setOf('Ь', 'Ъ')
+
+    /** Гласная ли буква (без учёта регистра). */
+    fun isVowel(ch: Char): Boolean = ch.uppercaseChar() in vowels
+
+    /** Мягкий/твёрдый знак. */
+    fun isSign(ch: Char): Boolean = ch.uppercaseChar() in signs
+
+    /**
+     * Буквы того же класса, что и [missing], для дистракторов:
+     * гласная → только гласные; согласная → только согласные; знак → другой знак.
+     */
+    fun sameClassLetters(missing: Char): List<Char> {
+        val m = missing.uppercaseChar()
+        return when {
+            m in vowels -> vowels.filter { it != m }.toList()
+            m in signs -> signs.filter { it != m }.toList()
+            else -> ('А'..'Я').filter { it !in vowels && it !in signs && it != m }
+        }
+    }
 
     /** Полный список записей из `/vocabulary/school_russia_1_4.txt` (ленивая инициализация). */
     val entries: List<Entry> by lazy { loadEntries() }
+
+    /** Кэш канонических слов по классу (без индекса пропуска — он выбирается при генерации). */
+    private val letterWordsCache = mutableMapOf<Int, List<String>>()
 
     /**
      * Уникальные слова до указанного класса включительно (без учёта регистра дубликатов).
@@ -49,27 +72,32 @@ object SchoolVocabulary {
     }
 
     /**
-     * Слова с валидным пропуском буквы для заданий «вставь букву» по возрасту.
+     * Слова, пригодные для «вставь букву», по возрасту (кэш потокобезопасный).
+     * Индекс пропуска **не** фиксируется — его задаёт [toWordItem]/[random].
      */
-    fun wordItemsForAge(ageYears: Int): List<WordItem> {
+    fun letterWordsForAge(ageYears: Int): List<String> {
         val grade = gradeForAge(ageYears)
-        return wordsUpToGrade(grade)
-            .mapNotNull { toWordItem(it) }
+        synchronized(letterWordsCache) {
+            return letterWordsCache.getOrPut(grade) {
+                wordsUpToGrade(grade).mapNotNull { canonicalizeLetterWord(it) }
+            }
+        }
     }
+
+    /**
+     * Слова с валидным пропуском буквы; индекс каждый раз через [random].
+     */
+    fun wordItemsForAge(ageYears: Int, random: Random = Random.Default): List<WordItem> =
+        letterWordsForAge(ageYears).mapNotNull { toWordItem(it, random) }
 
     /**
      * Преобразует строку словаря в [WordItem] или `null`, если форма не подходит для пропуска.
      *
      * Для пропуска буквы берутся только однословные формы без пробелов и дефисов.
      */
-    fun toWordItem(raw: String): WordItem? {
-        val cleaned = raw.trim()
-            .replace('ё', 'е')
-            .replace('Ё', 'Е')
-        if (cleaned.contains(' ') || cleaned.contains('-')) return null
-        val upper = cleaned.uppercase().filter { it in 'А'..'Я' }
-        if (upper.length < 3) return null
-        val index = pickMissingIndex(upper) ?: return null
+    fun toWordItem(raw: String, random: Random = Random.Default): WordItem? {
+        val upper = canonicalizeLetterWord(raw) ?: return null
+        val index = pickMissingIndex(upper, random) ?: return null
         return WordItem(upper, index)
     }
 
@@ -85,8 +113,23 @@ object SchoolVocabulary {
             upperWord[i] in vowels && i > 0 && i < upperWord.lastIndex
         }
         if (vowelIdx.isNotEmpty()) return vowelIdx.random(random)
-        val mid = upperWord.indices.filter { it > 0 }
+        // Согласные в середине; Ь/Ъ не берём — для них мало одноклассных дистракторов.
+        val mid = upperWord.indices.filter { i ->
+            i > 0 && i < upperWord.lastIndex && upperWord[i] !in signs
+        }
         return mid.randomOrNull(random)
+            ?: upperWord.indices.filter { it > 0 && upperWord[it] !in signs }.randomOrNull(random)
+    }
+
+    /** Каноническая форма для letter-задач или `null`. */
+    private fun canonicalizeLetterWord(raw: String): String? {
+        val cleaned = raw.trim()
+            .replace('ё', 'е')
+            .replace('Ё', 'Е')
+        if (cleaned.contains(' ') || cleaned.contains('-')) return null
+        val upper = cleaned.uppercase().filter { it in 'А'..'Я' }
+        if (upper.length < 3) return null
+        return upper
     }
 
     /** Загрузка и разбор ресурса формата `grade|слово`. */

@@ -92,8 +92,30 @@ class GenerationInfraTest {
         assertTrue(buffer.isRecent(task))
         assertEquals(
             RepeatAvoidance.fingerprint(task),
-            "${SkillTag.MATH_ADD}|сколько будет # + #?"
+            "math_add|${SkillTag.MATH_ADD}|сколько будет # + #?"
         )
+    }
+
+    @Test
+    fun fingerprintCollapsesNominativeAndGenitiveNames() {
+        fun logicAge(prompt: String) = Task(
+            id = "t",
+            category = TaskCategory.LOGIC,
+            prompt = prompt,
+            inputType = AnswerInputType.CHOICE,
+            acceptedAnswers = listOf("x"),
+            difficultyLevel = 1,
+            skillTag = SkillTag.LOGIC_WORD
+        )
+        val a = RepeatAvoidance.fingerprint(
+            logicAge("Миша старше Пети, а Петя старше Оли. Кто самый старший?")
+        )
+        val b = RepeatAvoidance.fingerprint(
+            logicAge("Аня старше Кати, а Катя старше Лены. Кто самый старший?")
+        )
+        assertEquals(a, b, "имена в им./род. должны схлопываться: $a vs $b")
+        assertTrue("#" in a)
+        assertTrue("миша" !in a && "аня" !in a)
     }
 
     @Test
@@ -113,9 +135,10 @@ class GenerationInfraTest {
         val profile = DifficultyProfile(12, 0, forceEasier = false, recentAccuracy = 0.9)
         var found = false
         repeat(80) { i ->
-            val task = provider.generate(profile, Random(i), SkillTag.MATH_MIX)
+            val task = provider.generate(profile, Random(i), SkillTag.MATH_COMPARE)
             if (task.inputType == AnswerInputType.CHOICE) {
                 found = true
+                assertTrue(task.choices.size >= 3, task.prompt)
                 assertTrue(
                     task.choices.any {
                         Task.normalize(it.label) == Task.normalize(task.acceptedAnswers.first())
@@ -124,7 +147,7 @@ class GenerationInfraTest {
                 )
             }
         }
-        assertTrue(found, "ожидалась хотя бы одна CHOICE задача MATH_MIX")
+        assertTrue(found, "ожидалась хотя бы одна CHOICE задача MATH_COMPARE")
     }
 
     @Test

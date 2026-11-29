@@ -32,6 +32,14 @@ class AgeAppropriatenessTest {
     }
 
     @Test
+    fun formulasAppearNotEarlierThanGradeThree() {
+        listOf(5, 6, 7, 8).forEach { age ->
+            assertFalse(AgeCurriculum.isSkillAllowed(age, SkillTag.MATH_FORMULA), "age=$age FORMULA")
+        }
+        assertTrue(AgeCurriculum.isSkillAllowed(9, SkillTag.MATH_FORMULA))
+    }
+
+    @Test
     fun engineNeverEmitsForbiddenSkillsForYoungAges() {
         val engine = TaskEngine(random = Random(42))
         listOf(5, 6, 7).forEach { age ->
@@ -118,9 +126,13 @@ class AgeAppropriatenessTest {
     }
 
     @Test
-    fun englishIrregularsNotForFirstGrade() {
-        assertFalse(AgeCurriculum.isSkillAllowed(7, SkillTag.ENG_IRREGULAR))
-        assertTrue(AgeCurriculum.isSkillAllowed(7, SkillTag.ENG_VOCAB))
+    fun englishNotBeforeSecondGrade() {
+        listOf(5, 6, 7).forEach { age ->
+            assertFalse(AgeCurriculum.isSkillAllowed(age, SkillTag.ENG_VOCAB), "age=$age VOCAB")
+            assertFalse(AgeCurriculum.isSkillAllowed(age, SkillTag.ENG_IRREGULAR), "age=$age IRR")
+            assertFalse(AgeCurriculum.isSkillAllowed(age, SkillTag.ENG_THREE_FORMS), "age=$age 3F")
+        }
+        assertTrue(AgeCurriculum.isSkillAllowed(8, SkillTag.ENG_VOCAB))
         assertTrue(AgeCurriculum.isSkillAllowed(8, SkillTag.ENG_IRREGULAR))
         assertTrue(AgeCurriculum.isSkillAllowed(10, SkillTag.ENG_THREE_FORMS))
     }
@@ -138,6 +150,38 @@ class AgeAppropriatenessTest {
             // preferred synonym для 1 класса должен схлопнуться в допустимый навык
             assertTrue(AgeCurriculum.isSkillAllowed(7, task.skillTag), "${task.skillTag}")
         }
+    }
+
+    @Test
+    fun readingAntonymsNotForcedOnFirstGrade() {
+        val provider = VocabularyReadingProvider()
+        val profile = DifficultyProfile(7, 0, forceEasier = false, recentAccuracy = 0.7)
+        repeat(30) { i ->
+            val task = provider.generate(profile, Random(4000 + i), SkillTag.READ_ANTONYM)
+            assertTrue(
+                task.skillTag != SkillTag.READ_ANTONYM || AgeCurriculum.isSkillAllowed(7, SkillTag.READ_ANTONYM),
+                task.prompt
+            )
+            assertTrue(AgeCurriculum.isSkillAllowed(7, task.skillTag), "${task.skillTag}")
+        }
+    }
+
+    @Test
+    fun formulaAreaTasksOnlyAppearFromUpperElementaryBand() {
+        val provider = ContextualMathProvider()
+        val younger = DifficultyProfile(9, 0, forceEasier = false, recentAccuracy = 0.7)
+        repeat(40) { i ->
+            val task = provider.generate(younger, Random(6000 + i), SkillTag.MATH_FORMULA)
+            assertFalse("площад" in task.prompt.lowercase(), "age=9 получил площадь: ${task.prompt}")
+        }
+
+        val older = DifficultyProfile(11, 0, forceEasier = false, recentAccuracy = 0.8)
+        var areaSeen = false
+        repeat(80) { i ->
+            val task = provider.generate(older, Random(7000 + i), SkillTag.MATH_FORMULA)
+            if ("площад" in task.prompt.lowercase()) areaSeen = true
+        }
+        assertTrue(areaSeen, "для старшего возраста не встретились задачи на площадь")
     }
 
     @Test

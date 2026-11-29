@@ -23,8 +23,22 @@ class MathTemplateGenerator {
         var c = random.nextInt(1, (bound / 2).coerceAtLeast(2) + 1)
 
         when (entry.skillTag) {
-            SkillTag.MATH_SUB, SkillTag.MATH_MIX -> {
+            SkillTag.MATH_SUB -> {
                 if (b >= a) {
+                    val t = a
+                    a = (b + random.nextInt(1, 5)).coerceAtMost(bound + 5)
+                    b = t.coerceAtMost(a - 1).coerceAtLeast(1)
+                }
+            }
+            SkillTag.MATH_MIX -> {
+                if (entry.needsProductOperands()) {
+                    val maxFactor = AgeCurriculum.maxOperand(age, SkillTag.MATH_MUL).coerceAtLeast(2)
+                    val maxProduct = AgeCurriculum.maxProduct(age).coerceAtLeast(4)
+                    a = random.nextInt(2, maxFactor + 1)
+                    val maxB = (maxProduct / a).coerceAtLeast(2).coerceAtMost(maxFactor)
+                    b = random.nextInt(2, maxB + 1)
+                    c = random.nextInt(1, maxFactor.coerceAtMost(12) + 1)
+                } else if (b >= a) {
                     val t = a
                     a = (b + random.nextInt(1, 5)).coerceAtMost(bound + 5)
                     b = t.coerceAtMost(a - 1).coerceAtLeast(1)
@@ -160,12 +174,17 @@ class MathTemplateGenerator {
                 a < b -> nameB
                 else -> nameA
             }
+            val decoys = TaskLexicon.people
+                .map { it.nominative }
+                .filter { it != nameA && it != nameB }
+                .shuffled(random)
+                .take(2)
             return Task(
                 id = "math-cmp-who-$a-$b",
                 category = TaskCategory.MATH,
                 prompt = prompt,
                 inputType = AnswerInputType.CHOICE,
-                choices = TaskChoices.shuffled(listOf(nameA, nameB), random),
+                choices = TaskChoices.withAnswer(winner, listOf(nameA, nameB).filter { it != winner } + decoys, random),
                 acceptedAnswers = listOf(winner),
                 hint = entry.hint,
                 hints = Task.buildHints("Сравни два количества", entry.hint),
@@ -180,12 +199,18 @@ class MathTemplateGenerator {
             val right = if (b == a) a + 1 else b
             val pickSmaller = "меньше" in lower
             val answer = (if (pickSmaller) minOf(left, right) else maxOf(left, right)).toString()
+            val other = (if (answer == left.toString()) right else left).toString()
+            val wrong = listOf(
+                other,
+                (answer.toInt() + 1).toString(),
+                (answer.toInt() - 1).takeIf { it > 0 }?.toString() ?: (answer.toInt() + 2).toString()
+            )
             return Task(
                 id = "math-cmp-num-$left-$right",
                 category = TaskCategory.MATH,
                 prompt = prompt,
                 inputType = AnswerInputType.CHOICE,
-                choices = TaskChoices.shuffled(listOf(left.toString(), right.toString()), random),
+                choices = TaskChoices.withAnswer(answer, wrong, random),
                 acceptedAnswers = listOf(answer),
                 hint = entry.hint,
                 hints = Task.buildHints("Сравни два числа", entry.hint),
@@ -198,6 +223,7 @@ class MathTemplateGenerator {
             a < b -> "<"
             else -> "="
         }
+        // Только >, <, = — «≠» при a≠b математически тоже верен, но ломает однозначность ключа.
         return Task(
             id = "math-cmp-$a-$b",
             category = TaskCategory.MATH,
@@ -213,7 +239,8 @@ class MathTemplateGenerator {
     }
 
     /**
-     * Смешанные контекстные задачи: «хватит ли денег» или числовой ответ по эвристикам текста.
+     * Смешанные контекстные задачи.
+     * Предпочтительно [TemplateEntry.answerExpr]; keyword-эвристика — только fallback.
      */
     private fun mixTask(
         entry: TemplateEntry,
@@ -227,29 +254,57 @@ class MathTemplateGenerator {
         level: Int,
         random: Random
     ): Task {
-        if ("хватит" in lower) {
-            val answer = if (money >= price) "да" else "нет"
-            return Task(
-                id = "math-money-$price-$money",
-                category = TaskCategory.MATH,
-                prompt = prompt,
-                inputType = AnswerInputType.CHOICE,
-                choices = TaskChoices.shuffled(listOf("Да", "Нет"), random),
-                acceptedAnswers = listOf(answer),
-                hint = entry.hint,
-                hints = Task.buildHints("Сравни деньги и цену", entry.hint),
-                difficultyLevel = level,
-                skillTag = SkillTag.MATH_MIX
-            )
+        val fromExpr = evalAnswerExpr(entry.answerExpr, a, b, c, price, money)
+        if (fromExpr is MixNumber) {
+            return numberTask(entry, prompt, fromExpr.value, level)
+        }
+
+        // Fallback для старых/будущих money-шаблонов: всегда NUMBER shortfall,
+        // промпт приводим к той же формулировке, чтобы не было yes/no + числовой ключ.
+        if ("хватит" in lower || "не хватает" in lower) {
+            val shortfall = (price - money).coerceAtLeast(0)
+            val moneyPrompt = if ("не хватает" in lower) {
+                prompt
+            } else {
+                prompt.trimEnd('?', ' ', '.') +
+                    ". На сколько рублей не хватает? (0 если хватает)"
+            }
+            return numberTask(entry, moneyPrompt, shortfall, level)
         }
         val result = when {
-            "×" in prompt || "*" in prompt -> a * b + c
+            "×" in prompt || "*" in prompt || "умнож" in lower -> a * b + c
             "вышли" in lower -> a - b + c
             "прилетело" in lower || "улетело" in lower -> a + b - c
             "купил" in lower || "купила" in lower || "отдал" in lower || "отдала" in lower -> a + b - c
             else -> a + b - c
         }
         return numberTask(entry, prompt, result, level)
+    }
+
+    private sealed interface MixAnswer
+    private data class MixNumber(val value: Int) : MixAnswer
+
+    /**
+     * Вычисляет ответ по компактной формуле из каталога.
+     * Поддерживаются: `a*b+c`, `a-b+c`, `a+b-c`, `shortfall` (= max(0, price−money)).
+     */
+    private fun evalAnswerExpr(
+        raw: String?,
+        a: Int,
+        b: Int,
+        c: Int,
+        price: Int,
+        money: Int
+    ): MixAnswer? {
+        val expr = raw?.replace(" ", "").orEmpty()
+        if (expr.isEmpty()) return null
+        return when (expr) {
+            "a*b+c" -> MixNumber(a * b + c)
+            "a-b+c" -> MixNumber(a - b + c)
+            "a+b-c" -> MixNumber(a + b - c)
+            "shortfall", "money>=price" -> MixNumber((price - money).coerceAtLeast(0))
+            else -> null
+        }
     }
 
     /** Задача с числовым вводом и единственным целочисленным ответом. */

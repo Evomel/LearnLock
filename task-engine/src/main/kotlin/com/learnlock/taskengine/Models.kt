@@ -26,9 +26,11 @@ enum class SkillTag {
     MATH_DIV,
     MATH_COMPARE,
     MATH_MIX,
+    MATH_FORMULA,
     READ_LETTER,
     READ_ODD,
     READ_SYNONYM,
+    READ_ANTONYM,
     LOGIC_SEQ,
     LOGIC_PATTERN,
     LOGIC_WORD,
@@ -40,8 +42,8 @@ enum class SkillTag {
     /** Категория, к которой относится навык. */
     val category: TaskCategory
         get() = when (this) {
-            MATH_ADD, MATH_SUB, MATH_MUL, MATH_DIV, MATH_COMPARE, MATH_MIX -> TaskCategory.MATH
-            READ_LETTER, READ_ODD, READ_SYNONYM -> TaskCategory.READING
+            MATH_ADD, MATH_SUB, MATH_MUL, MATH_DIV, MATH_COMPARE, MATH_MIX, MATH_FORMULA -> TaskCategory.MATH
+            READ_LETTER, READ_ODD, READ_SYNONYM, READ_ANTONYM -> TaskCategory.READING
             LOGIC_SEQ, LOGIC_PATTERN, LOGIC_WORD, LOGIC_ANALOGY -> TaskCategory.LOGIC
             ENG_VOCAB, ENG_IRREGULAR, ENG_THREE_FORMS -> TaskCategory.ENGLISH
         }
@@ -54,9 +56,11 @@ enum class SkillTag {
         MATH_DIV -> "Деление"
         MATH_COMPARE -> "Сравнение чисел"
         MATH_MIX -> "Смешанные примеры"
+        MATH_FORMULA -> "Формулы"
         READ_LETTER -> "Пропущенная буква"
         READ_ODD -> "Лишнее слово"
         READ_SYNONYM -> "Синонимы"
+        READ_ANTONYM -> "Антонимы"
         LOGIC_SEQ -> "Последовательности"
         LOGIC_PATTERN -> "Узоры"
         LOGIC_WORD -> "Текстовые задачи"
@@ -149,11 +153,13 @@ data class Task(
  * Одна попытка решения задачи для агрегации статистики.
  *
  * @property correct признак верного ответа
+ * @property usedHint была ли открыта подсказка
  */
 data class AttemptRecord(
     val skillTag: SkillTag,
     val category: TaskCategory,
-    val correct: Boolean
+    val correct: Boolean,
+    val usedHint: Boolean = false
 )
 
 /**
@@ -164,13 +170,15 @@ data class AttemptRecord(
  * @property skillAccuracy точность по навыкам
  * @property skillAttempts число попыток по каждому навыку
  * @property skillRecency сколько попыток назад навык встречался (0 — только что; нет в истории — отсутствует в карте)
+ * @property recentHintRate доля попыток с подсказкой в окне истории (0..1)
  */
 data class LearnerStats(
     val overallAccuracy: Double = 0.7,
     val categoryAccuracy: Map<TaskCategory, Double> = emptyMap(),
     val skillAccuracy: Map<SkillTag, Double> = emptyMap(),
     val skillAttempts: Map<SkillTag, Int> = emptyMap(),
-    val skillRecency: Map<SkillTag, Int> = emptyMap()
+    val skillRecency: Map<SkillTag, Int> = emptyMap(),
+    val recentHintRate: Double = 0.0
 ) {
     /**
      * Навыки с достаточным числом попыток и точностью ниже порога.
@@ -227,12 +235,14 @@ data class LearnerStats(
             attempts.forEachIndexed { index, record ->
                 skillRecency.putIfAbsent(record.skillTag, index)
             }
+            val hintRate = attempts.count { it.usedHint }.toDouble() / attempts.size
             return LearnerStats(
                 overallAccuracy = overall,
                 categoryAccuracy = categoryAccuracy,
                 skillAccuracy = skillAccuracy,
                 skillAttempts = skillAttempts,
-                skillRecency = skillRecency
+                skillRecency = skillRecency,
+                recentHintRate = hintRate
             )
         }
     }
@@ -255,6 +265,10 @@ data class TaskRequest(
     ),
     val recentAccuracy: Double = 0.7,
     val forceEasier: Boolean = false,
+    /**
+     * Метаданные адаптации (категория preferredSkill). На выбор категории не влияет напрямую:
+     * работают [categoryWeights] и [preferredSkill] после clamp.
+     */
     val preferredCategory: TaskCategory? = null,
     val preferredSkill: SkillTag? = null,
     val learnerStats: LearnerStats? = null,

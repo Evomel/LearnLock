@@ -27,7 +27,7 @@ class ExpandedLogicProvider : TaskProvider {
             SkillTag.LOGIC_SEQ -> sequence(level, random)
             SkillTag.LOGIC_PATTERN -> pattern(level, random)
             SkillTag.LOGIC_WORD -> wordProblem(level, random)
-            SkillTag.LOGIC_ANALOGY -> analogy(level, random)
+            SkillTag.LOGIC_ANALOGY -> if (level >= 4 && random.nextInt(4) == 0) classify(level, random) else analogy(level, random)
             else -> sequence(level, random)
         }
     }
@@ -47,7 +47,11 @@ class ExpandedLogicProvider : TaskProvider {
             Analogy("учитель", "школа", "врач", "больница", listOf("больница", "урок", "парта", "пенал")),
             Analogy("птица", "гнездо", "пчела", "улей", listOf("улей", "крыло", "небо", "мёд")),
             Analogy("рука", "перчатка", "нога", "ботинок", listOf("ботинок", "палец", "шапка", "нос")),
-            Analogy("зима", "снег", "осень", "листва", listOf("листва", "жара", "лыжи", "каток"))
+            Analogy("зима", "снег", "осень", "листва", listOf("листва", "жара", "лыжи", "каток")),
+            Analogy("рыба", "вода", "птица", "небо", listOf("небо", "перо", "рыба", "дом")),
+            Analogy("книга", "читать", "карандаш", "писать", listOf("писать", "рисовать", "тетрадь", "парта")),
+            Analogy("повар", "кухня", "пилот", "самолёт", listOf("самолёт", "поезд", "штурвал", "багаж")),
+            Analogy("дерево", "лист", "цветок", "лепесток", listOf("лепесток", "ваза", "сад", "ветка"))
         )
         val item = pairs.random(random)
         val soft = "Найди такую же связь между словами"
@@ -73,6 +77,34 @@ class ExpandedLogicProvider : TaskProvider {
         val answer: String,
         val options: List<String>
     )
+
+    /** Классификация: выбрать предмет той же группы, что и пара примеров. */
+    private fun classify(level: Int, random: Random): Task {
+        data class Group(val examples: List<String>, val answer: String, val wrong: List<String>, val hint: String)
+        val groups = listOf(
+            Group(listOf("яблоко", "груша"), "слива", listOf("стол", "сапог", "окно"), "Ищи предмет из той же группы"),
+            Group(listOf("стул", "стол"), "шкаф", listOf("морковь", "чай", "снег"), "Все примеры относятся к одной группе"),
+            Group(listOf("поезд", "автобус"), "трамвай", listOf("тетрадь", "мяч", "берёза"), "Это один и тот же тип предметов"),
+            Group(listOf("зима", "весна"), "лето", listOf("книга", "молоко", "шкаф"), "Подумай, что объединяет слова"),
+            Group(listOf("чайка", "воробей"), "синица", listOf("пенал", "сапог", "морковь"), "Ищи такой же класс предметов"),
+            Group(listOf("скрипка", "пианино"), "гитара", listOf("дверь", "пирог", "фонарь"), "Все примеры из одной группы"),
+            Group(listOf("квадрат", "круг"), "треугольник", listOf("январь", "яблоко", "рубашка"), "Смотри на общий признак"),
+            Group(listOf("утро", "день"), "вечер", listOf("кастрюля", "берёза", "ботинок"), "Это слова одной жизненной цепочки")
+        )
+        val item = groups.random(random)
+        return Task(
+            id = "logic-class-${item.examples.first()}-${item.answer}",
+            category = category,
+            prompt = "Какая карточка подходит к группе?\n${item.examples.joinToString(", ")}",
+            inputType = AnswerInputType.CHOICE,
+            choices = TaskChoices.withAnswer(item.answer, item.wrong, random),
+            acceptedAnswers = listOf(item.answer),
+            hint = item.hint,
+            hints = Task.buildHints("Смотри, что общего у примеров", item.hint),
+            difficultyLevel = level,
+            skillTag = SkillTag.LOGIC_ANALOGY
+        )
+    }
 
     /**
      * Ровно 4 различных числовых варианта, включая верный.
@@ -262,29 +294,41 @@ class ExpandedLogicProvider : TaskProvider {
         )
     }
 
-    /** Группы длины 1, 2, 3 из разных фигур; далее начало группы из четырёх. */
+    /**
+     * Группы длины 1, 2, 3 из разных фигур; дальше полная группа из 4 новых.
+     * В кнопках показываем целые группы (например «◆ ◆ ◆ ◆»), чтобы ответ был однозначным.
+     */
     private fun growing(shapes: List<String>, random: Random, level: Int): Task {
         val picks = shapes.shuffled(random).take(4)
         val a = picks[0]
         val b = picks[1]
         val c = picks[2]
         val d = picks[3]
-        val pattern = listOf(a, b, b, c, c, c)
-        val answer = d
-        val ensured = TaskChoices.withAnswer(
-            answer,
-            shapes.filter { it != answer },
-            random
+        fun group(shape: String, count: Int): String =
+            List(count) { shape }.joinToString(" ")
+
+        val shown = "${group(a, 1)}   ${group(b, 2)}   ${group(c, 3)}"
+        val answer = group(d, 4)
+        val wrong = listOf(
+            group(a, 4),
+            group(b, 4),
+            group(c, 4),
+            group(d, 3),
+            group(d, 5),
+            group(a, 1),
+            group(c, 3)
         )
+        val soft = "Смотри, как растут группы фигур"
+        val main = "Было 1, потом 2, потом 3 — дальше группа из 4 новых фигур"
         return Task(
             id = "logic-grow-$a-$b-$c-$d",
             category = category,
-            prompt = "${TextVariator(random).askPattern()}?\n${pattern.joinToString(" ")} ?",
+            prompt = "Какая группа дальше?\n$shown   ?",
             inputType = AnswerInputType.CHOICE,
-            choices = ensured,
+            choices = TaskChoices.withAnswer(answer, wrong, random, total = 4),
             acceptedAnswers = listOf(answer),
-            hint = "Группы растут: 1, 2, 3 — дальше новая фигура (начало группы из 4)",
-            hints = Task.buildHints("Подумай, какое правило здесь действует", "Группы растут: 1, 2, 3 — дальше новая фигура (начало группы из 4)"),
+            hint = main,
+            hints = Task.buildHints(soft, main),
             difficultyLevel = level,
             skillTag = SkillTag.LOGIC_PATTERN
         )
@@ -395,19 +439,21 @@ class ExpandedLogicProvider : TaskProvider {
         )
     }
 
-    /** Цепочка сравнения возраста — кто самый старший. */
+    /** Цепочка сравнения возраста — кто самый старший (4 кнопки, один дистрактор вне цепочки). */
     private fun ageOrder(level: Int, random: Random): Task {
-        val p1 = people.random(random)
-        val rest = people.filter { it != p1 }.shuffled(random)
-        val p2 = rest[0]
-        val p3 = rest[1]
+        val picks = people.shuffled(random).take(4)
+        val p1 = picks[0]
+        val p2 = picks[1]
+        val p3 = picks[2]
+        val decoy = picks[3]
         return Task(
             id = "logic-age-${p1.nominative}-${p2.nominative}-${p3.nominative}",
             category = category,
             prompt = "${p1.nominative} старше ${p2.genitive}, а ${p2.nominative} старше ${p3.genitive}. Кто самый старший?",
             inputType = AnswerInputType.CHOICE,
-            choices = TaskChoices.shuffled(
-                listOf(p1.nominative, p2.nominative, p3.nominative),
+            choices = TaskChoices.withAnswer(
+                p1.nominative,
+                listOf(p2.nominative, p3.nominative, decoy.nominative),
                 random
             ),
             acceptedAnswers = listOf(p1.nominative),

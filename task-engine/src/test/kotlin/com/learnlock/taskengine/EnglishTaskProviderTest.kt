@@ -3,6 +3,8 @@ package com.learnlock.taskengine
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EnglishTaskProviderTest {
@@ -29,6 +31,14 @@ class EnglishTaskProviderTest {
                     task.acceptedAnswers.any { Task.normalize(it) == Task.normalize(verb.past) },
                     "ожидали ${verb.past} для $base: ${task.acceptedAnswers}"
                 )
+                val pastNorm = Task.normalize(verb.past)
+                task.hintSteps().forEach { step ->
+                    val n = Task.normalize(step)
+                    assertFalse(
+                        n == pastNorm || "→ $pastNorm" in n || n.endsWith(": $pastNorm"),
+                        "подсказка не должна раскрывать ответ «${verb.past}»: $step / ${task.prompt}"
+                    )
+                }
             }
             val labels = task.choices.map { Task.normalize(it.label) }
             assertEquals(labels.size, labels.distinct().size, task.prompt)
@@ -36,11 +46,13 @@ class EnglishTaskProviderTest {
     }
 
     @Test
-    fun youngAgeGetsOnlyVocab() {
+    fun youngAgeHasNoEnglishSkills() {
+        assertTrue(
+            AgeCurriculum.allowedSkills(7).none { it.category == TaskCategory.ENGLISH }
+        )
         val profile = DifficultyProfile(7, 0, forceEasier = false, recentAccuracy = 0.7)
-        repeat(20) { i ->
-            val task = provider.generate(profile, Random(4000 + i), SkillTag.ENG_IRREGULAR)
-            assertEquals(SkillTag.ENG_VOCAB, task.skillTag, "1 класс не должен получать irregular")
+        assertFailsWith<IllegalArgumentException> {
+            provider.generate(profile, Random(4000), null)
         }
     }
 

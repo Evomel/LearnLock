@@ -7,8 +7,8 @@ import kotlin.random.Random
  * усиливает слабые навыки и категории, слегка снижает вес сильных,
  * с заданной вероятностью закрепляет приоритетный слабый или «застоявшийся» навык.
  *
- * Категорию серии выбирает [CategoryRotator], не этот класс: приоритетный навык
- * применяется только если совпадает с уже выбранной категорией.
+ * Веса категорий уходят в [CategoryRotator] (при разных весах — взвешенный выбор).
+ * Приоритетный навык применяется только если совпадает с уже выбранной категорией.
  *
  * @param preferWeakChance вероятность (0..1) выбрать слабый навык, если он не задан явно
  * @param preferStaleChance вероятность выбрать давно не встречавшийся навык, если слабых нет
@@ -31,7 +31,9 @@ class AdaptiveSelector(
         val request: TaskRequest,
         val categoryWeights: Map<TaskCategory, Int>,
         val preferredSkill: SkillTag?,
-        val preferredCategory: TaskCategory?
+        val preferredCategory: TaskCategory?,
+        /** Слабый навык, для которого нужно упростить сложность — только в его категории. */
+        val easeForWeakSkill: SkillTag? = null
     )
 
     /**
@@ -49,7 +51,8 @@ class AdaptiveSelector(
                 request = request,
                 categoryWeights = request.categoryWeights,
                 preferredSkill = request.preferredSkill,
-                preferredCategory = request.preferredCategory
+                preferredCategory = request.preferredCategory,
+                easeForWeakSkill = null
             )
         }
 
@@ -79,7 +82,8 @@ class AdaptiveSelector(
             preferredSkill = weak.first()
             preferredCategory = preferredSkill.category
         }
-        if (preferredSkill == null) {
+        // На пустой истории все навыки «stale» (recency=MAX) — не выбираем preferred наугад.
+        if (preferredSkill == null && stats.skillAttempts.isNotEmpty()) {
             val stalePool = SkillTag.entries.filter { it.category in enabled }
             val stale = stats.staleSkills(stalePool)
             if (stale.isNotEmpty() && random.nextDouble() < preferStaleChance) {
@@ -89,14 +93,23 @@ class AdaptiveSelector(
         }
 
         var offset = request.difficultyOffset
-        var forceEasier = request.forceEasier
+        // forceEasier из сессии (серия ошибок) сохраняем; ослабление из-за weak skill
+        // применяется в TaskEngine только если категория совпала с preferredSkill.
+        var easeForWeakSkill: SkillTag? = null
         val accuracy = stats.overallAccuracy.takeIf { it > 0 } ?: request.recentAccuracy
 
         if (preferredSkill != null && preferredSkill in weak) {
+            easeForWeakSkill = preferredSkill
+            offset = (offset - 1).coerceIn(-2, 2)
+        } else if (stats.overallAccuracy > 0.85 && weak.isEmpty() && stats.recentHintRate < 0.35) {
+            offset = (offset + 1).coerceIn(-2, 2)
+        }
+
+        // Частые подсказки — сигнал «тяжело»: чуть проще, без смены категории.
+        var forceEasier = request.forceEasier
+        if (stats.skillAttempts.isNotEmpty() && stats.recentHintRate >= 0.4) {
             forceEasier = true
             offset = (offset - 1).coerceIn(-2, 2)
-        } else if (stats.overallAccuracy > 0.85 && weak.isEmpty()) {
-            offset = (offset + 1).coerceIn(-2, 2)
         }
 
         val refined = request.copy(
@@ -111,7 +124,8 @@ class AdaptiveSelector(
             request = refined,
             categoryWeights = weights,
             preferredSkill = preferredSkill,
-            preferredCategory = preferredCategory
+            preferredCategory = preferredCategory,
+            easeForWeakSkill = easeForWeakSkill
         )
     }
 }
