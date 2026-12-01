@@ -1,4 +1,4 @@
-# AGENTS.md — LearnLock
+﻿# AGENTS.md — LearnLock
 
 Always-on для Devin / совместимых агентов. Детали архитектуры — в `.cursor/rules/` и `docs/`.
 
@@ -10,6 +10,17 @@ Always-on для Devin / совместимых агентов. Детали а�
 - Сборка/тесты: `gradlew.bat :task-engine:test`, `gradlew.bat :app:assembleDebug`.
 - minSdk 26, compileSdk/targetSdk 35.
 - Docs: `README.md`, `docs/BYPASS_NOTES.md`, `docs/BETA_TEST.md`.
+
+## Git remotes / push
+
+При любом `git push` по явной просьбе пользователя отправляй ветку **в оба remote**:
+
+1. `evomel` → `https://github.com/Evomel/LearnLock.git`
+2. `origin` → `https://github.com/Genrih82/Game.git`
+
+Команды: `git push evomel <branch>` и `git push origin <branch>`.
+Не ограничивайся одним remote, если пользователь просит «запушить» без уточнения целевого репозитория.
+Если один из remote отстаёт или diverged — сначала синхронизируй (`fetch` + `rebase`/`merge`), не делай `--force` без явной просьбы.
 
 ## Роль и стек
 
