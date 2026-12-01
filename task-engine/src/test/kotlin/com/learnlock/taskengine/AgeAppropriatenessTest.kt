@@ -2,6 +2,7 @@ package com.learnlock.taskengine
 
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -164,6 +165,50 @@ class AgeAppropriatenessTest {
             )
             assertTrue(AgeCurriculum.isSkillAllowed(7, task.skillTag), "${task.skillTag}")
         }
+    }
+
+    @Test
+    fun teensLoseMissingLetterReadingSkill() {
+        assertTrue(AgeCurriculum.isSkillAllowed(11, SkillTag.READ_LETTER))
+        listOf(12, 14, 16).forEach { age ->
+            assertFalse(AgeCurriculum.isSkillAllowed(age, SkillTag.READ_LETTER), "age=$age LETTER")
+            assertTrue(AgeCurriculum.isSkillAllowed(age, SkillTag.READ_ODD), "age=$age ODD")
+            assertTrue(AgeCurriculum.isSkillAllowed(age, SkillTag.READ_SYNONYM), "age=$age SYN")
+            assertTrue(AgeCurriculum.isSkillAllowed(age, SkillTag.READ_ANTONYM), "age=$age ANT")
+        }
+    }
+
+    @Test
+    fun teenReadingNeverEmitsLetterGapEvenIfPreferred() {
+        val provider = VocabularyReadingProvider()
+        val profile = DifficultyProfile(14, 0, forceEasier = false, recentAccuracy = 0.8)
+        repeat(40) { i ->
+            val task = provider.generate(profile, Random(8000 + i), SkillTag.READ_LETTER)
+            assertTrue(
+                AgeCurriculum.isSkillAllowed(14, task.skillTag),
+                "age=14 skill=${task.skillTag} prompt=${task.prompt}"
+            )
+            assertFalse(
+                task.skillTag == SkillTag.READ_LETTER,
+                "подросток получил READ_LETTER: ${task.prompt}"
+            )
+        }
+    }
+
+    @Test
+    fun teenOddOneUsesHardVocabularyCategories() {
+        val provider = VocabularyReadingProvider()
+        val hardCats = setOf("abstract", "science", "logic", "tech", "society", "school", "nature")
+        val profile = DifficultyProfile(14, -2, forceEasier = true, recentAccuracy = 0.3)
+        var hardHits = 0
+        repeat(40) { i ->
+            val task = provider.generate(profile, Random(9000 + i), SkillTag.READ_ODD)
+            assertEquals(SkillTag.READ_ODD, task.skillTag)
+            if (hardCats.any { cat -> task.id.contains("-$cat-") || task.id.contains("read-odd-$cat-") }) {
+                hardHits++
+            }
+        }
+        assertTrue(hardHits >= 25, "для 14 лет odd-one почти не берёт HARD-категории: $hardHits/40")
     }
 
     @Test

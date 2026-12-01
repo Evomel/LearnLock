@@ -21,6 +21,14 @@ class ContextualMathProvider(
         val level = profile.level()
         val skill = AgeCurriculum.clampSkill(profile.ageYears, preferredSkill, category)
             ?: skillByAge(profile.ageYears, random)
+        if (skill == SkillTag.MATH_DEFINE) {
+            return DefinitionCatalog.generateTask(
+                DefinitionCatalog.Subject.MATH,
+                profile.ageYears,
+                level,
+                random
+            )
+        }
         if (skill == SkillTag.MATH_FORMULA) {
             return formulaTask(profile, level, random)
         }
@@ -60,7 +68,16 @@ class ContextualMathProvider(
         val allowed = AgeCurriculum.allowedSkills(ageYears)
             .filter { it.category == category }
         require(allowed.isNotEmpty()) { "нет MATH-навыков для возраста $ageYears" }
-        return allowed.random(random)
+        // Определения чуть реже арифметики, но стабильно встречаются.
+        val weighted = allowed.flatMap { skill ->
+            val weight = when (skill) {
+                SkillTag.MATH_DEFINE -> 2
+                SkillTag.MATH_FORMULA -> 2
+                else -> 3
+            }
+            List(weight) { skill }
+        }
+        return weighted.random(random)
     }
 
     /** Запасной простой пример на сложение при пустом каталоге шаблонов. */

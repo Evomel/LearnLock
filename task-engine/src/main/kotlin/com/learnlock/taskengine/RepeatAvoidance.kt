@@ -128,6 +128,8 @@ class RepeatAvoidance(private val capacity: Int = 80) {
                 id.startsWith("read-odd-") -> "reading_odd_one"
                 id.startsWith("read-syn-") -> "reading_synonym"
                 id.startsWith("read-ant-") -> "reading_antonym"
+                id.startsWith("read-def-") -> "reading_definition"
+                id.startsWith("math-def-") -> "math_definition"
                 id.startsWith("logic-class-") -> "logic_classify"
                 id.startsWith("logic-age-") -> "logic_age_order"
                 id.startsWith("logic-analogy-") -> "logic_analogy"

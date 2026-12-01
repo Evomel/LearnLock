@@ -26,6 +26,12 @@ class VocabularyDatabase {
     fun distinctWords(level: Level, category: String): List<String> =
         words(level, category).distinct()
 
+    /**
+     * Слова, пригодные для «лишнее слово»: без обрывков склонения вроде «данных».
+     */
+    fun oddOneWords(level: Level, category: String): List<String> =
+        distinctWords(level, category).filter { isOddOneLemma(it) }
+
     /** Множество имён категорий, присутствующих в файле уровня. */
     fun categories(level: Level): Set<String> = data(level).keys
 
@@ -40,6 +46,32 @@ class VocabularyDatabase {
      */
     fun pickDistinct(level: Level, category: String, count: Int, random: kotlin.random.Random): List<String> =
         distinctWords(level, category).shuffled(random).take(count)
+
+    /**
+     * До [count] lemma-подобных слов для odd-one.
+     */
+    fun pickOddOneDistinct(level: Level, category: String, count: Int, random: kotlin.random.Random): List<String> =
+        oddOneWords(level, category).shuffled(random).take(count)
+
+    companion object {
+        private val badOddOneSuffixes = listOf("ных", "ого", "ему", "ими", "ами", "ями", "ою", "ею")
+
+        /**
+         * Грубый фильтр обрывков после `|`-разбиения многословных терминов.
+         * Не претендует на морфологию; отсекает типичные косвенные формы.
+         */
+        fun isOddOneLemma(raw: String): Boolean {
+            val word = raw.trim()
+            if (word.isEmpty()) return false
+            val lower = word.lowercase()
+            if (' ' in lower) {
+                return lower.split(Regex("\\s+")).all { token ->
+                    token.isNotEmpty() && badOddOneSuffixes.none { token.endsWith(it) }
+                }
+            }
+            return badOddOneSuffixes.none { lower.endsWith(it) }
+        }
+    }
 
     /** Ленивая загрузка и кэширование карты категория → слова. */
     private fun data(level: Level): Map<String, List<String>> =

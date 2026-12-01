@@ -1,6 +1,7 @@
 package com.learnlock.taskengine
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SchoolVocabularyTest {
@@ -23,5 +24,15 @@ class SchoolVocabularyTest {
         val g1 = SchoolVocabulary.wordItemsForAge(7).size
         val g4 = SchoolVocabulary.wordItemsForAge(11).size
         assertTrue(g4 >= g1)
+    }
+
+    @Test
+    fun letterGradeRangeShiftsUpWithAge() {
+        assertEquals(1..1, SchoolVocabulary.letterGradeRangeForAge(7))
+        assertEquals(1..2, SchoolVocabulary.letterGradeRangeForAge(8))
+        assertEquals(2..3, SchoolVocabulary.letterGradeRangeForAge(9))
+        assertEquals(3..4, SchoolVocabulary.letterGradeRangeForAge(10))
+        assertEquals(3..4, SchoolVocabulary.letterGradeRangeForAge(11))
+        assertEquals(4..4, SchoolVocabulary.letterGradeRangeForAge(14))
     }
 }

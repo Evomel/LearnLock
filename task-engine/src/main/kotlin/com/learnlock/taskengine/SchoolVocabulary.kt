@@ -72,14 +72,33 @@ object SchoolVocabulary {
     }
 
     /**
+     * Диапазон классов словарных слов для «вставь букву».
+     * Старше — без самых младших списков, чтобы 10–11 лет не получали слова 1 класса.
+     */
+    fun letterGradeRangeForAge(ageYears: Int): IntRange {
+        val maxGrade = gradeForAge(ageYears)
+        val minGrade = when {
+            ageYears <= 8 -> 1
+            ageYears <= 9 -> 2
+            ageYears <= 11 -> 3
+            else -> 4
+        }.coerceIn(1, maxGrade)
+        return minGrade..maxGrade
+    }
+
+    /**
      * Слова, пригодные для «вставь букву», по возрасту (кэш потокобезопасный).
      * Индекс пропуска **не** фиксируется — его задаёт [toWordItem]/[random].
      */
     fun letterWordsForAge(ageYears: Int): List<String> {
-        val grade = gradeForAge(ageYears)
+        val range = letterGradeRangeForAge(ageYears)
+        val cacheKey = range.first * 10 + range.last
         synchronized(letterWordsCache) {
-            return letterWordsCache.getOrPut(grade) {
-                wordsUpToGrade(grade).mapNotNull { canonicalizeLetterWord(it) }
+            return letterWordsCache.getOrPut(cacheKey) {
+                entries.filter { it.grade in range }
+                    .map { it.word }
+                    .distinctBy { it.lowercase() }
+                    .mapNotNull { canonicalizeLetterWord(it) }
             }
         }
     }

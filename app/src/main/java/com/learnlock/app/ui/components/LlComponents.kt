@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -44,9 +45,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.learnlock.app.ui.theme.LlColors
 
 private val CardShape = RoundedCornerShape(24.dp)
@@ -215,9 +219,18 @@ fun LlChoiceTile(
         label = "answerSelection"
     )
     val scale = pressScale * selectionScale
+    val baseStyle = when {
+        label.length >= 14 -> MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp)
+        label.length >= 11 -> MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp)
+        else -> MaterialTheme.typography.titleLarge
+    }.copy(
+        // Платформенный перенос (ICU); плюс ужатие шрифта выше — чтобы не оставлять «е» на второй строке.
+        hyphens = Hyphens.Auto,
+        lineBreak = LineBreak.Paragraph
+    )
     Box(
         modifier = modifier
-            .height(64.dp)
+            .heightIn(min = 64.dp, max = 88.dp)
             .scale(scale)
             .clip(RoundedCornerShape(18.dp))
             .background(
@@ -234,14 +247,17 @@ fun LlChoiceTile(
                 interactionSource = interaction,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.titleLarge,
+            style = baseStyle,
             color = if (selected) LlColors.TextOnAccent else LlColors.TextPrimary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = true
         )
     }
 }

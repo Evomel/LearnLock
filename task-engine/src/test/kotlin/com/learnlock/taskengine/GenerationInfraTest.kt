@@ -3,6 +3,7 @@ package com.learnlock.taskengine
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GenerationInfraTest {
@@ -32,6 +33,55 @@ class GenerationInfraTest {
         assertTrue(vocab.words(VocabularyDatabase.Level.MEDIUM, "food").isNotEmpty())
         assertTrue(vocab.words(VocabularyDatabase.Level.HARD, "science").isNotEmpty())
         assertTrue(vocab.categories(VocabularyDatabase.Level.EASY).size >= 6)
+    }
+
+    @Test
+    fun hardVocabularyHasNoBrokenInflectedFragments() {
+        val vocab = VocabularyDatabase()
+        val hardWords = vocab.categories(VocabularyDatabase.Level.HARD)
+            .flatMap { vocab.distinctWords(VocabularyDatabase.Level.HARD, it) }
+        assertFalse("данных" in hardWords, "в hard остался обрывок «данных»")
+        assertFalse("осадочные" in hardWords, "в hard остался обрывок «осадочные»")
+        assertFalse("операционная" in hardWords, "в hard остался обрывок «операционная»")
+        assertTrue("данные" in hardWords || "база" in hardWords)
+        assertFalse(VocabularyDatabase.isOddOneLemma("данных"))
+        assertTrue(VocabularyDatabase.isOddOneLemma("данные"))
+    }
+
+    @Test
+    fun hardTechVocabularyHasAdvancedTermsForSeniors() {
+        val vocab = VocabularyDatabase()
+        val tech = vocab.oddOneWords(VocabularyDatabase.Level.HARD, "tech")
+        assertTrue(tech.size >= 180, "мало tech-лемм для старших: ${tech.size}")
+        listOf(
+            "микросервис",
+            "оркестрация",
+            "идемпотентность",
+            "шардирование",
+            "нейросеть",
+            "инференс",
+            "взаимоблокировка",
+            "микроконтроллер"
+        ).forEach { term ->
+            assertTrue(term in tech, "в tech нет «$term»")
+        }
+        assertTrue(tech.all { VocabularyDatabase.isOddOneLemma(it) })
+    }
+
+    @Test
+    fun oddOneTasksAvoidInflectedFragments() {
+        val provider = VocabularyReadingProvider()
+        val profile = DifficultyProfile(14, 0, forceEasier = false, recentAccuracy = 0.8)
+        repeat(80) { i ->
+            val task = provider.generate(profile, Random(12_000 + i), SkillTag.READ_ODD)
+            assertEquals(SkillTag.READ_ODD, task.skillTag)
+            task.choices.forEach { choice ->
+                assertTrue(
+                    VocabularyDatabase.isOddOneLemma(choice.label),
+                    "косвенная форма в odd-one: «${choice.label}» / ${task.prompt}"
+                )
+            }
+        }
     }
 
     @Test

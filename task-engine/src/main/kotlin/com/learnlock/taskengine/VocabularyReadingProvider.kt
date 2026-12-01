@@ -16,45 +16,60 @@ class VocabularyReadingProvider(
     private data class SynonymSet(
         val word: String,
         val answer: String,
-        val nearWrong: List<String>
+        val nearWrong: List<String>,
+        /** Минимальный возраст, с которого набор доступен. */
+        val minAge: Int = 8
     )
 
     private data class AntonymSet(
         val word: String,
         val answer: String,
-        val nearWrong: List<String>
+        val nearWrong: List<String>,
+        val minAge: Int = 8
     )
 
     private val synonyms = listOf(
-        SynonymSet("большой", "огромный", listOf("маленький", "высокий", "тяжёлый")),
-        SynonymSet("грустный", "печальный", listOf("весёлый", "тихий", "сердитый")),
-        SynonymSet("быстрый", "скорый", listOf("медленный", "резкий", "короткий")),
-        SynonymSet("умный", "разумный", listOf("глупый", "хитрый", "смелый")),
-        SynonymSet("храбрый", "смелый", listOf("трусливый", "сильный", "добрый")),
-        SynonymSet("аккуратно", "тщательно", listOf("небрежно", "быстро", "тихо")),
-        SynonymSet("интересный", "занимательный", listOf("скучный", "смешной", "редкий")),
-        SynonymSet("прекрасный", "замечательный", listOf("плохой", "обычный", "яркий")),
-        SynonymSet("медленно", "неторопливо", listOf("быстро", "тихо", "редко")),
-        SynonymSet("приветливо", "дружелюбно", listOf("злобно", "строго", "мягко")),
-        SynonymSet("красивый", "прекрасный", listOf("уродливый", "яркий", "чистый")),
-        SynonymSet("тихий", "спокойный", listOf("громкий", "быстрый", "резкий")),
-        SynonymSet("честный", "правдивый", listOf("хитрый", "ложный", "ленивый")),
-        SynonymSet("тёплый", "горячий", listOf("холодный", "мягкий", "сырой")),
-        SynonymSet("осторожно", "бережно", listOf("громко", "быстро", "небрежно")),
-        SynonymSet("редкий", "нечастый", listOf("частый", "дальний", "мелкий"))
+        SynonymSet("большой", "огромный", listOf("маленький", "высокий", "тяжёлый"), minAge = 8),
+        SynonymSet("грустный", "печальный", listOf("весёлый", "тихий", "сердитый"), minAge = 8),
+        SynonymSet("быстрый", "скорый", listOf("медленный", "резкий", "короткий"), minAge = 8),
+        SynonymSet("умный", "разумный", listOf("глупый", "хитрый", "смелый"), minAge = 8),
+        SynonymSet("храбрый", "смелый", listOf("трусливый", "сильный", "добрый"), minAge = 8),
+        SynonymSet("аккуратно", "тщательно", listOf("небрежно", "быстро", "тихо"), minAge = 8),
+        SynonymSet("интересный", "занимательный", listOf("скучный", "смешной", "редкий"), minAge = 8),
+        SynonymSet("прекрасный", "замечательный", listOf("плохой", "обычный", "яркий"), minAge = 8),
+        SynonymSet("медленно", "неторопливо", listOf("быстро", "тихо", "редко"), minAge = 8),
+        SynonymSet("приветливо", "дружелюбно", listOf("злобно", "строго", "мягко"), minAge = 8),
+        SynonymSet("красивый", "прекрасный", listOf("уродливый", "яркий", "чистый"), minAge = 8),
+        SynonymSet("тихий", "спокойный", listOf("громкий", "быстрый", "резкий"), minAge = 8),
+        SynonymSet("честный", "правдивый", listOf("хитрый", "ложный", "ленивый"), minAge = 9),
+        SynonymSet("тёплый", "горячий", listOf("холодный", "мягкий", "сырой"), minAge = 8),
+        SynonymSet("осторожно", "бережно", listOf("громко", "быстро", "небрежно"), minAge = 8),
+        SynonymSet("редкий", "нечастый", listOf("частый", "дальний", "мелкий"), minAge = 9),
+        SynonymSet("важный", "существенный", listOf("случайный", "мелкий", "громкий"), minAge = 11),
+        SynonymSet("точный", "корректный", listOf("примерный", "грубый", "быстрый"), minAge = 12),
+        SynonymSet("понятный", "ясный", listOf("сложный", "скрытый", "длинный"), minAge = 11),
+        SynonymSet("краткий", "лаконичный", listOf("подробный", "громкий", "случайный"), minAge = 12),
+        SynonymSet("устойчивый", "стабильный", listOf("хрупкий", "временный", "яркий"), minAge = 13),
+        SynonymSet("убедительный", "доказательный", listOf("сомнительный", "громкий", "случайный"), minAge = 13)
     )
 
     private val antonyms = listOf(
-        AntonymSet("большой", "маленький", listOf("огромный", "широкий", "высокий")),
-        AntonymSet("весёлый", "грустный", listOf("радостный", "шумный", "быстрый")),
-        AntonymSet("день", "ночь", listOf("утро", "свет", "закат")),
-        AntonymSet("быстро", "медленно", listOf("резко", "скоро", "рано")),
-        AntonymSet("тёплый", "холодный", listOf("горячий", "мягкий", "сухой")),
-        AntonymSet("высокий", "низкий", listOf("длинный", "тонкий", "ровный")),
-        AntonymSet("добрый", "злой", listOf("смелый", "ласковый", "честный")),
-        AntonymSet("светлый", "тёмный", listOf("яркий", "чистый", "блестящий")),
-        AntonymSet("полный", "пустой", listOf("целый", "ровный", "глубокий")),
-        AntonymSet("широкий", "узкий", listOf("длинный", "большой", "просторный"))
+        AntonymSet("большой", "маленький", listOf("огромный", "широкий", "высокий"), minAge = 8),
+        AntonymSet("весёлый", "грустный", listOf("радостный", "шумный", "быстрый"), minAge = 8),
+        AntonymSet("день", "ночь", listOf("утро", "свет", "закат"), minAge = 8),
+        AntonymSet("быстро", "медленно", listOf("резко", "скоро", "рано"), minAge = 8),
+        AntonymSet("тёплый", "холодный", listOf("горячий", "мягкий", "сухой"), minAge = 8),
+        AntonymSet("высокий", "низкий", listOf("длинный", "тонкий", "ровный"), minAge = 8),
+        AntonymSet("добрый", "злой", listOf("смелый", "ласковый", "честный"), minAge = 8),
+        AntonymSet("светлый", "тёмный", listOf("яркий", "чистый", "блестящий"), minAge = 8),
+        AntonymSet("полный", "пустой", listOf("целый", "ровный", "глубокий"), minAge = 8),
+        AntonymSet("широкий", "узкий", listOf("длинный", "большой", "просторный"), minAge = 8),
+        AntonymSet("временный", "постоянный", listOf("редкий", "быстрый", "случайный"), minAge = 11),
+        AntonymSet("конкретный", "абстрактный", listOf("точный", "ясный", "короткий"), minAge = 12),
+        AntonymSet("простой", "сложный", listOf("лёгкий", "понятный", "короткий"), minAge = 11),
+        AntonymSet("явный", "скрытый", listOf("громкий", "яркий", "открытый"), minAge = 12),
+        AntonymSet("общий", "частный", listOf("широкий", "полный", "главный"), minAge = 13),
+        AntonymSet("теория", "практика", listOf("идея", "пример", "закон"), minAge = 13)
     )
 
     private val oddHintByCategory = mapOf(
@@ -81,22 +96,50 @@ class VocabularyReadingProvider(
         preferredSkill: SkillTag?
     ): Task {
         val level = profile.level()
-        val skill = AgeCurriculum.clampSkill(profile.ageYears, preferredSkill, category)
-            ?: pickSkill(profile.ageYears, random)
+        val age = profile.ageYears
+        val skill = AgeCurriculum.clampSkill(age, preferredSkill, category)
+            ?: pickSkill(age, random)
         return when (skill) {
-            SkillTag.READ_LETTER -> if (level >= 4 && random.nextInt(4) == 0) wordByLetter(level, random) else missingLetter(profile, level, random)
-            SkillTag.READ_ODD -> oddOne(level, random)
-            SkillTag.READ_SYNONYM -> synonym(level, random)
-            SkillTag.READ_ANTONYM -> antonym(level, random)
+            SkillTag.READ_LETTER -> when {
+                // Для старших (если навык ещё разрешён) — без «школьных пропусков букв».
+                age >= 11 && random.nextInt(3) != 0 -> wordByLetter(age, level, random)
+                level >= 4 && random.nextInt(4) == 0 -> wordByLetter(age, level, random)
+                else -> missingLetter(profile, level, random)
+            }
+            SkillTag.READ_ODD -> oddOne(age, level, random)
+            SkillTag.READ_SYNONYM -> synonym(age, level, random)
+            SkillTag.READ_ANTONYM -> antonym(age, level, random)
+            SkillTag.READ_DEFINE -> DefinitionCatalog.generateTask(
+                DefinitionCatalog.Subject.RUSSIAN,
+                age,
+                level,
+                random
+            )
             else -> missingLetter(profile, level, random)
         }
     }
 
-    /** Выбор навыка чтения по возрасту: синонимы — не раньше ориентира 2 класса. */
+    /**
+     * Выбор навыка чтения по возрасту.
+     * С 10+ лет «пропуск буквы» реже синонимов/лишнего слова.
+     */
     private fun pickSkill(ageYears: Int, random: Random): SkillTag {
         val allowed = AgeCurriculum.allowedSkills(ageYears)
             .filter { it.category == category }
-        return allowed.random(random)
+        require(allowed.isNotEmpty()) { "нет READING-навыков для возраста $ageYears" }
+        if (ageYears <= 9) return allowed.random(random)
+        val weighted = allowed.flatMap { skill ->
+            val weight = when (skill) {
+                SkillTag.READ_LETTER -> 1
+                SkillTag.READ_ODD -> 3
+                SkillTag.READ_SYNONYM -> 2
+                SkillTag.READ_ANTONYM -> 2
+                SkillTag.READ_DEFINE -> 3
+                else -> 1
+            }
+            List(weight) { skill }
+        }
+        return weighted.random(random)
     }
 
     /** Задание: угадать пропущенную букву в словарном слове. */
@@ -138,8 +181,8 @@ class VocabularyReadingProvider(
     }
 
     /** Выбери слово на нужную букву — короткий и более «игровой» вариант READ_LETTER. */
-    private fun wordByLetter(level: Int, random: Random): Task {
-        val vLevel = levelForVocab(level)
+    private fun wordByLetter(ageYears: Int, level: Int, random: Random): Task {
+        val vLevel = levelForVocab(ageYears, level)
         val categories = vocab.categories(vLevel).toList()
             .filter { vocab.distinctWords(vLevel, it).count { word -> word.firstOrNull()?.isLetter() == true } >= 4 }
         if (categories.isEmpty()) {
@@ -182,32 +225,46 @@ class VocabularyReadingProvider(
         )
     }
 
-    /** Соответствие числового уровня файлу словаря [VocabularyDatabase]. */
-    private fun levelForVocab(level: Int): VocabularyDatabase.Level = when {
-        level <= 3 -> VocabularyDatabase.Level.EASY
-        level <= 6 -> VocabularyDatabase.Level.MEDIUM
-        else -> VocabularyDatabase.Level.HARD
+    /**
+     * Файл словаря: верхняя граница по уровню + нижняя по возрасту,
+     * чтобы 14 лет с `forceEasier` не скатывались в EASY «кот/мяч».
+     */
+    private fun levelForVocab(ageYears: Int, level: Int): VocabularyDatabase.Level {
+        val byLevel = when {
+            level <= 3 -> VocabularyDatabase.Level.EASY
+            level <= 6 -> VocabularyDatabase.Level.MEDIUM
+            else -> VocabularyDatabase.Level.HARD
+        }
+        val byAge = when {
+            ageYears <= 8 -> VocabularyDatabase.Level.EASY
+            ageYears <= 11 -> VocabularyDatabase.Level.MEDIUM
+            else -> VocabularyDatabase.Level.HARD
+        }
+        return maxOf(byLevel, byAge)
     }
 
     /**
      * «Лишнее слово»: три слова одной категории из БД и одно из другой.
      */
-    private fun oddOne(level: Int, random: Random): Task {
-        val vLevel = levelForVocab(level)
+    private fun oddOne(ageYears: Int, level: Int, random: Random): Task {
+        val vLevel = levelForVocab(ageYears, level)
         val cats = vocab.categories(vLevel).toList()
-            .filter { vocab.distinctWords(vLevel, it).size >= 4 }
+            .filter { vocab.oddOneWords(vLevel, it).size >= 4 }
         if (cats.isEmpty()) return oddOneFallback(level, random)
 
         val baseCat = cats.random(random)
         val oddCat = cats.filter { it != baseCat }.randomOrNull(random)
             ?: return oddOneFallback(level, random)
-        val baseWords = vocab.pickDistinct(vLevel, baseCat, 3, random)
+        val baseWords = vocab.pickOddOneDistinct(vLevel, baseCat, 3, random)
         if (baseWords.size < 3) return oddOneFallback(level, random)
-        val oddPool = vocab.distinctWords(vLevel, oddCat).filter { it !in baseWords }
+        val oddPool = vocab.oddOneWords(vLevel, oddCat).filter { it !in baseWords }
         val oddWord = oddPool.randomOrNull(random) ?: return oddOneFallback(level, random)
 
         val mixed = baseWords + oddWord
         if (mixed.distinct().size != mixed.size) return oddOneFallback(level, random)
+        require(mixed.all { VocabularyDatabase.isOddOneLemma(it) }) {
+            "odd-one получил нелемму: $mixed"
+        }
         val choices = TaskChoices.shuffled(mixed, random)
         return Task(
             id = "read-odd-$baseCat-$oddCat-$oddWord",
@@ -256,8 +313,9 @@ class VocabularyReadingProvider(
     }
 
     /** Выбор синонима из заранее заданной тройки слов. */
-    private fun synonym(level: Int, random: Random): Task {
-        val item = synonyms.random(random)
+    private fun synonym(ageYears: Int, level: Int, random: Random): Task {
+        val pool = synonyms.filter { ageYears >= it.minAge }.ifEmpty { synonyms.filter { it.minAge <= 8 } }
+        val item = pool.random(random)
         val answer = item.answer
         return Task(
             id = "read-syn-${item.word}",
@@ -277,8 +335,9 @@ class VocabularyReadingProvider(
     }
 
     /** Выбор антонима из заранее заданной тройки слов. */
-    private fun antonym(level: Int, random: Random): Task {
-        val item = antonyms.random(random)
+    private fun antonym(ageYears: Int, level: Int, random: Random): Task {
+        val pool = antonyms.filter { ageYears >= it.minAge }.ifEmpty { antonyms.filter { it.minAge <= 8 } }
+        val item = pool.random(random)
         val answer = item.answer
         return Task(
             id = "read-ant-${item.word}",

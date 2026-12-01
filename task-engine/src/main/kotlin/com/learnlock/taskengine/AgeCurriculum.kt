@@ -13,6 +13,9 @@ package com.learnlock.taskengine
  * [schoolGrade]: 1..4 — совпадает с [SchoolVocabulary.gradeForAge]
  * (≤7 → 1, 8 → 2, 9 → 3, 10+ → 4).
  *
+ * READING с 12 лет: без [SkillTag.READ_LETTER] (пропуски букв НОО),
+ * остаются «лишнее слово», синонимы и антонимы на более сложном словаре.
+ *
  * Это практический потолок для генератора LearnLock, а не полный
  * учебный план: приложение выдаёт короткие устные задания.
  */
@@ -39,14 +42,20 @@ object AgeCurriculum {
     fun allowedSkills(ageYears: Int): Set<SkillTag> {
         val grade = gradeBand(ageYears)
         val math = when (grade) {
-            0 -> setOf(SkillTag.MATH_ADD, SkillTag.MATH_COMPARE)
-            1 -> setOf(SkillTag.MATH_ADD, SkillTag.MATH_SUB, SkillTag.MATH_COMPARE)
+            0 -> setOf(SkillTag.MATH_ADD, SkillTag.MATH_COMPARE, SkillTag.MATH_DEFINE)
+            1 -> setOf(
+                SkillTag.MATH_ADD,
+                SkillTag.MATH_SUB,
+                SkillTag.MATH_COMPARE,
+                SkillTag.MATH_DEFINE
+            )
             2 -> setOf(
                 SkillTag.MATH_ADD,
                 SkillTag.MATH_SUB,
                 SkillTag.MATH_COMPARE,
                 SkillTag.MATH_MUL,
-                SkillTag.MATH_DIV
+                SkillTag.MATH_DIV,
+                SkillTag.MATH_DEFINE
             )
             else -> setOf(
                 SkillTag.MATH_ADD,
@@ -55,13 +64,33 @@ object AgeCurriculum {
                 SkillTag.MATH_MUL,
                 SkillTag.MATH_DIV,
                 SkillTag.MATH_MIX,
-                SkillTag.MATH_FORMULA
+                SkillTag.MATH_FORMULA,
+                SkillTag.MATH_DEFINE
             )
         }
-        val reading = when (grade) {
-            0, 1 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD)
-            2 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM, SkillTag.READ_ANTONYM)
-            else -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM, SkillTag.READ_ANTONYM)
+        // READING: «вставь букву» — навык НОО; с ~12 лет уходим в семантику (лишнее/синоним/антоним/определения).
+        val reading = when {
+            grade <= 1 -> setOf(SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_DEFINE)
+            grade == 2 -> setOf(
+                SkillTag.READ_LETTER,
+                SkillTag.READ_ODD,
+                SkillTag.READ_SYNONYM,
+                SkillTag.READ_ANTONYM,
+                SkillTag.READ_DEFINE
+            )
+            ageYears <= 11 -> setOf(
+                SkillTag.READ_LETTER,
+                SkillTag.READ_ODD,
+                SkillTag.READ_SYNONYM,
+                SkillTag.READ_ANTONYM,
+                SkillTag.READ_DEFINE
+            )
+            else -> setOf(
+                SkillTag.READ_ODD,
+                SkillTag.READ_SYNONYM,
+                SkillTag.READ_ANTONYM,
+                SkillTag.READ_DEFINE
+            )
         }
         val logic = when (grade) {
             0 -> setOf(SkillTag.LOGIC_SEQ, SkillTag.LOGIC_ANALOGY)

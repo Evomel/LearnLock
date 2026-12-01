@@ -262,7 +262,8 @@ class TaskCorrectnessTest {
             // Числовые/фигурные пулы всегда добивают до 4.
             SkillTag.LOGIC_SEQ, SkillTag.LOGIC_PATTERN, SkillTag.LOGIC_ANALOGY,
             SkillTag.READ_LETTER, SkillTag.READ_ODD, SkillTag.READ_SYNONYM,
-            SkillTag.READ_ANTONYM, SkillTag.MATH_FORMULA -> 4
+            SkillTag.READ_ANTONYM, SkillTag.READ_DEFINE,
+            SkillTag.MATH_FORMULA, SkillTag.MATH_DEFINE -> 4
             // Текстовый EN без мусорных fillers может дать 2..4 кнопки.
             SkillTag.ENG_VOCAB, SkillTag.ENG_IRREGULAR, SkillTag.ENG_THREE_FORMS -> 2
             else -> 2
