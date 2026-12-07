@@ -108,6 +108,22 @@ class GenerationInfraTest {
     }
 
     @Test
+    fun fibonacciishSequenceDoesNotStartWithDuplicate() {
+        val provider = ExpandedLogicProvider()
+        val profile = DifficultyProfile(12, 0, forceEasier = false, recentAccuracy = 0.9)
+        val numberLine = Regex("""(\d+(?:, \d+){3}), \?""")
+        repeat(200) { seed ->
+            val task = provider.generate(profile, Random(seed), SkillTag.LOGIC_SEQ)
+            val match = numberLine.find(task.prompt) ?: return@repeat
+            val nums = match.groupValues[1].split(", ").map { it.toInt() }
+            assertTrue(
+                nums[0] != nums[1],
+                "фибоначчи-ряд не должен начинаться с двух одинаковых: ${task.prompt}"
+            )
+        }
+    }
+
+    @Test
     fun mathChoiceTaskAnswerIsAmongChoices() {
         val provider = ContextualMathProvider()
         val profile = DifficultyProfile(12, 0, forceEasier = false, recentAccuracy = 0.9)

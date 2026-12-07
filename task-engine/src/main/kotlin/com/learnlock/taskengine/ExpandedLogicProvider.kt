@@ -129,8 +129,13 @@ class ExpandedLogicProvider(
 
     /** Последовательность, где каждый член — сумма двух предыдущих. */
     private fun fibonacciish(level: Int, random: Random): Task {
+        // Первые два числа должны различаться: «2, 2, 4, 6» математически верно,
+        // но выглядит как сбой генератора и путает ребёнка/родителя.
         val a = random.nextInt(1, 6)
-        val b = random.nextInt(1, 6)
+        var b = random.nextInt(1, 6)
+        if (b == a) {
+            b = if (a == 5) a - 1 else a + 1
+        }
         val c = a + b
         val d = b + c
         val e = c + d
